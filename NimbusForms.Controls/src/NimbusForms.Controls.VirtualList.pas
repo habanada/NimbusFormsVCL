@@ -1,4 +1,4 @@
-﻿{
+{
   SPDX-FileCopyrightText: 2026 Selahattin Erkoc
   SPDX-License-Identifier: MIT
 
@@ -27,7 +27,8 @@ uses
   NimbusForms.Controls.VScrollBar,
   NimbusForms.Controls.HScrollBar,
   NimbusForms.Rendering.Canvas,
-  NimbusForms.Rendering.VirtualList;
+  NimbusForms.Rendering.VirtualList,
+  NimbusForms.VirtualList.Layout;
 
 type
   TThemedVirtualListCheckState = (vlcsUnchecked, vlcsChecked, vlcsIndeterminate);
@@ -202,6 +203,7 @@ type
   TThemedVirtualListGetRowHeightEvent = procedure(Sender: TObject; ARowIndex: Integer; const AItem: TThemedVirtualListItemData; var AHeight: Integer) of object;
   TThemedVirtualListGetRowKindEvent = procedure(Sender: TObject; ARowIndex: Integer; const AItem: TThemedVirtualListItemData; var ARowKind: TThemedVirtualListRowKind) of object;
   TThemedVirtualListGetGroupTextEvent = procedure(Sender: TObject; ARowIndex: Integer; const AItem: TThemedVirtualListItemData; var AText: string) of object;
+  TThemedVirtualListGroupExpandedEvent = procedure(Sender: TObject; const AGroupKey: string; AExpanded: Boolean) of object;
   TThemedVirtualListRowDetailsExpandedChangedEvent = procedure(Sender: TObject; ARowIndex: Integer; AExpanded: Boolean) of object;
 
   TThemedVirtualListRenderRowEvent = procedure(Sender: TObject; const ACanvas: INimbusRenderCanvas; const ABounds: TRect; ARowIndex: Integer; const AItem: TThemedVirtualListItemData; const AState: TThemedVirtualListCellRenderState; var AHandled: Boolean) of object;
@@ -257,6 +259,14 @@ type
     FShowGlobalSearch: Boolean;
     FShowRowDetails: Boolean;
     FShowGroupHeaders: Boolean;
+    FAllowGroupCollapse: Boolean;
+    FGroupLayout: TVirtualListLayout;
+    FGroupLayoutDirty: Boolean;
+    FBuildingGroupLayout: Boolean;
+    FFocusedGroupKey: string;
+    FPressedGroupKey: string;
+    FOnGetGroupKey: TThemedVirtualListGetGroupTextEvent;
+    FOnGroupExpandedChanged: TThemedVirtualListGroupExpandedEvent;
     FShowSeparators: Boolean;
     FDetailsHeight: Integer;
     FGroupHeaderHeight: Integer;
@@ -333,6 +343,22 @@ type
     procedure SetShowGlobalSearch(const AValue: Boolean);
     procedure SetShowRowDetails(const AValue: Boolean);
     procedure SetShowGroupHeaders(const AValue: Boolean);
+    procedure SetAllowGroupCollapse(const AValue: Boolean);
+    procedure SetOnGetGroupKey(const AValue: TThemedVirtualListGetGroupTextEvent);
+    procedure SetOnGetGroupText(const AValue: TThemedVirtualListGetGroupTextEvent);
+    procedure SetOnGetRowHeight(const AValue: TThemedVirtualListGetRowHeightEvent);
+    procedure SetOnGetRowKind(const AValue: TThemedVirtualListGetRowKindEvent);
+    procedure SetOnGetItem(const AValue: TThemedVirtualListGetItemEvent);
+    function UseGroupLayout: Boolean;
+    procedure EnsureGroupLayout;
+    procedure InvalidateGroupLayout;
+    procedure GroupLayoutChanged;
+    procedure PruneHiddenSelection;
+    function GetVisibleItemCount: Integer;
+    function GroupEntryRect(const Entry: TVirtualListLayoutEntry): TRect;
+    function HitTestGroup(const AX, AY: Integer): Integer;
+    procedure RenderGroupedTable(const AArea: TRect);
+    function HandleGroupKey(var Key: Word; Shift: TShiftState): Boolean;
     procedure SetShowSeparators(const AValue: Boolean);
     procedure SetDetailsHeight(const AValue: Integer);
     procedure SetGroupHeaderHeight(const AValue: Integer);
@@ -515,6 +541,7 @@ type
     property ShowGlobalSearch: Boolean read FShowGlobalSearch write SetShowGlobalSearch default False;
     property ShowRowDetails: Boolean read FShowRowDetails write SetShowRowDetails default False;
     property ShowGroupHeaders: Boolean read FShowGroupHeaders write SetShowGroupHeaders default False;
+    property AllowGroupCollapse: Boolean read FAllowGroupCollapse write SetAllowGroupCollapse default False;
     property ShowSeparators: Boolean read FShowSeparators write SetShowSeparators default False;
     property DetailsHeight: Integer read FDetailsHeight write SetDetailsHeight default 70;
     property GroupHeaderHeight: Integer read FGroupHeaderHeight write SetGroupHeaderHeight default 24;
@@ -549,7 +576,7 @@ type
     property ScrollBarMode: TThemedVirtualListScrollBarMode read FScrollBarMode write SetScrollBarMode default vlsbAuto;
     property EmptyText: string read FEmptyText write SetEmptyText;
     property Images: TCustomImageList read FImages write SetImages;
-    property OnGetItem: TThemedVirtualListGetItemEvent read FOnGetItem write FOnGetItem;
+    property OnGetItem: TThemedVirtualListGetItemEvent read FOnGetItem write SetOnGetItem;
     property OnRequestItems: TThemedVirtualListRequestItemsEvent read FOnRequestItems write SetOnRequestItems;
     property OnRequestItemsAsync: TThemedVirtualListRequestItemsAsyncEvent read FOnRequestItemsAsync write SetOnRequestItemsAsync;
     property OnRequestItemsCancelled: TThemedVirtualListRequestCancelledEvent read FOnRequestItemsCancelled write FOnRequestItemsCancelled;
@@ -558,9 +585,11 @@ type
     property OnFilterRequested: TThemedVirtualListFilterRequestedEvent read FOnFilterRequested write FOnFilterRequested;
     property OnCellValidating: TThemedVirtualListCellValidatingEvent read FOnCellValidating write FOnCellValidating;
     property OnCellEditCommitted: TThemedVirtualListCellEditCommittedEvent read FOnCellEditCommitted write FOnCellEditCommitted;
-    property OnGetRowHeight: TThemedVirtualListGetRowHeightEvent read FOnGetRowHeight write FOnGetRowHeight;
-    property OnGetRowKind: TThemedVirtualListGetRowKindEvent read FOnGetRowKind write FOnGetRowKind;
-    property OnGetGroupText: TThemedVirtualListGetGroupTextEvent read FOnGetGroupText write FOnGetGroupText;
+    property OnGetRowHeight: TThemedVirtualListGetRowHeightEvent read FOnGetRowHeight write SetOnGetRowHeight;
+    property OnGetRowKind: TThemedVirtualListGetRowKindEvent read FOnGetRowKind write SetOnGetRowKind;
+    property OnGetGroupText: TThemedVirtualListGetGroupTextEvent read FOnGetGroupText write SetOnGetGroupText;
+    property OnGetGroupKey: TThemedVirtualListGetGroupTextEvent read FOnGetGroupKey write SetOnGetGroupKey;
+    property OnGroupExpandedChanged: TThemedVirtualListGroupExpandedEvent read FOnGroupExpandedChanged write FOnGroupExpandedChanged;
     property OnRowDetailsExpandedChanged: TThemedVirtualListRowDetailsExpandedChangedEvent read FOnRowDetailsExpandedChanged write FOnRowDetailsExpandedChanged;
     property OnRenderRow: TThemedVirtualListRenderRowEvent read FOnRenderRow write FOnRenderRow;
     property OnRenderCell: TThemedVirtualListRenderCellEvent read FOnRenderCell write FOnRenderCell;
@@ -602,6 +631,16 @@ type
     procedure CancelEdit;
     procedure ToggleDetails(const AIndex: Integer);
     procedure CollapseAllDetails;
+    procedure SetGroupExpanded(const AGroupKey: string; AExpanded: Boolean);
+    function IsGroupExpanded(const AGroupKey: string): Boolean;
+    procedure ToggleGroup(const AGroupKey: string);
+    procedure CollapseAllGroups;
+    procedure ExpandAllGroups;
+    procedure ResetGroupState;
+    function IsItemVisible(const AIndex: Integer): Boolean;
+    function GroupKeyAtPos(const APoint: TPoint): string;
+    property FocusedGroupKey: string read FFocusedGroupKey;
+    property VisibleItemCount: Integer read GetVisibleItemCount;
     function GetChecked(AIndex: Integer): Boolean;
     procedure SetChecked(AIndex: Integer; const AValue: Boolean);
     function ItemAtPos(const APoint: TPoint): Integer;
@@ -650,6 +689,7 @@ type
     property ShowGlobalSearch;
     property ShowRowDetails;
     property ShowGroupHeaders;
+    property AllowGroupCollapse;
     property ShowSeparators;
     property DetailsHeight;
     property GroupHeaderHeight;
@@ -695,6 +735,8 @@ type
     property OnGetRowHeight;
     property OnGetRowKind;
     property OnGetGroupText;
+    property OnGetGroupKey;
+    property OnGroupExpandedChanged;
     property OnRowDetailsExpandedChanged;
     property OnRenderRow;
     property OnRenderCell;
@@ -1302,6 +1344,8 @@ begin
   FShowGlobalSearch := False;
   FShowRowDetails := False;
   FShowGroupHeaders := False;
+  FGroupLayout := TVirtualListLayout.Create;
+  FGroupLayoutDirty := True;
   FShowSeparators := False;
   FDetailsHeight := 70;
   FGroupHeaderHeight := 24;
@@ -1366,6 +1410,8 @@ end;
 
 destructor TCustomThemedVirtualList.Destroy;
 begin
+  FGroupLayout.Free;
+  FGroupLayout := nil;
   EndCellEdit(False);
   if FImages <> nil then
   begin
@@ -1427,6 +1473,7 @@ end;
 
 procedure TCustomThemedVirtualList.ColumnsChanged(Sender: TObject; AColumn: TThemedVirtualListColumn);
 begin
+  InvalidateGroupLayout;
   if FAutoSizingColumns then Exit;
   QueueAutoSizeColumns(False);
   if (FEditingColumn <> nil) and ((FEditingColumn.Index < 0) or (FEditingColumn.Index >= FColumns.Count) or (FColumns[FEditingColumn.Index] <> FEditingColumn) or not FEditingColumn.Editable or not FEditingColumn.Visible) then EndCellEdit(False);
@@ -1556,6 +1603,7 @@ end;
 
 procedure TCustomThemedVirtualList.SetShowRowDetails(const AValue: Boolean);
 begin
+  InvalidateGroupLayout;
   if FShowRowDetails = AValue then Exit;
   FShowRowDetails := AValue;
   if not FShowRowDetails then CollapseAllDetails;
@@ -1566,8 +1614,10 @@ end;
 
 procedure TCustomThemedVirtualList.SetShowGroupHeaders(const AValue: Boolean);
 begin
+  InvalidateGroupLayout;
   if FShowGroupHeaders = AValue then Exit;
   FShowGroupHeaders := AValue;
+  if not AValue then FFocusedGroupKey := '';
   UpdateScrollBar;
   UpdateActiveEditorBounds;
   Invalidate;
@@ -1575,8 +1625,10 @@ end;
 
 procedure TCustomThemedVirtualList.SetShowSeparators(const AValue: Boolean);
 begin
+  InvalidateGroupLayout;
   if FShowSeparators = AValue then Exit;
   FShowSeparators := AValue;
+  UpdateScrollBar;
   UpdateActiveEditorBounds;
   Invalidate;
 end;
@@ -1585,6 +1637,7 @@ procedure TCustomThemedVirtualList.SetDetailsHeight(const AValue: Integer);
 var
   LValue: Integer;
 begin
+  InvalidateGroupLayout;
   LValue := EnsureRange(AValue, 20, 500);
   if FDetailsHeight = LValue then Exit;
   FDetailsHeight := LValue;
@@ -1597,6 +1650,7 @@ procedure TCustomThemedVirtualList.SetGroupHeaderHeight(const AValue: Integer);
 var
   LValue: Integer;
 begin
+  InvalidateGroupLayout;
   if not FStyleMetricsApplying then FCompactGroupApplied := False;
   LValue := EnsureRange(AValue, 16, 80);
   if FGroupHeaderHeight = LValue then Exit;
@@ -1604,6 +1658,254 @@ begin
   UpdateScrollBar;
   UpdateActiveEditorBounds;
   Invalidate;
+end;
+
+function TCustomThemedVirtualList.UseGroupLayout: Boolean;
+begin
+  Result := (FGroupLayout <> nil) and FShowGroupHeaders and IsTableMode;
+end;
+
+procedure TCustomThemedVirtualList.InvalidateGroupLayout;
+begin
+  FGroupLayoutDirty := True;
+end;
+
+procedure TCustomThemedVirtualList.EnsureGroupLayout;
+begin
+  if not UseGroupLayout or not FGroupLayoutDirty or FBuildingGroupLayout then Exit;
+  FBuildingGroupLayout := True;
+  try
+    FGroupLayout.Build(FItemCount, GetGroupHeaderHeightPixels, FAllowGroupCollapse,
+      procedure(Index: Integer; var Row: TVirtualListLayoutRow)
+      var Item: TThemedVirtualListItemData;
+      begin
+        TryGetItemData(Index, Item);
+        Row.GroupText := ResolveGroupText(Index, Item);
+        Row.GroupKey := Row.GroupText;
+        if Assigned(FOnGetGroupKey) then FOnGetGroupKey(Self, Index, Item, Row.GroupKey);
+        if Row.GroupKey = '' then Row.GroupKey := Row.GroupText;
+        if FShowSeparators and (ResolveRowKind(Index, Item) = vlrkSeparator) then
+          Row.Height := GetItemHeightPixels
+        else Row.Height := ResolveRowHeight(Index, Item);
+        if FShowRowDetails and GetDetailsExpanded(Index) then Row.DetailsHeight := GetDetailsHeightPixels;
+      end);
+    if (FFocusedGroupKey <> '') and (FGroupLayout.FindGroup(FFocusedGroupKey) < 0) then FFocusedGroupKey := '';
+    FGroupLayoutDirty := False;
+  finally
+    FBuildingGroupLayout := False;
+  end;
+end;
+
+procedure TCustomThemedVirtualList.SetOnGetGroupKey(const AValue: TThemedVirtualListGetGroupTextEvent);
+begin
+  FOnGetGroupKey := AValue;
+  GroupLayoutChanged;
+end;
+
+procedure TCustomThemedVirtualList.SetOnGetGroupText(const AValue: TThemedVirtualListGetGroupTextEvent);
+begin
+  FOnGetGroupText := AValue;
+  GroupLayoutChanged;
+end;
+
+procedure TCustomThemedVirtualList.SetAllowGroupCollapse(const AValue: Boolean);
+begin
+  if FAllowGroupCollapse = AValue then Exit;
+  FAllowGroupCollapse := AValue;
+  if not AValue then FFocusedGroupKey := '';
+  GroupLayoutChanged;
+end;
+
+procedure TCustomThemedVirtualList.SetOnGetRowHeight(const AValue: TThemedVirtualListGetRowHeightEvent);
+begin FOnGetRowHeight := AValue; GroupLayoutChanged; end;
+
+procedure TCustomThemedVirtualList.SetOnGetRowKind(const AValue: TThemedVirtualListGetRowKindEvent);
+begin FOnGetRowKind := AValue; GroupLayoutChanged; end;
+
+procedure TCustomThemedVirtualList.SetOnGetItem(const AValue: TThemedVirtualListGetItemEvent);
+begin FOnGetItem := AValue; GroupLayoutChanged; end;
+
+function TCustomThemedVirtualList.IsItemVisible(const AIndex: Integer): Boolean;
+begin
+  Result := (AIndex >= 0) and (AIndex < FItemCount);
+  if Result and UseGroupLayout then
+  begin
+    EnsureGroupLayout;
+    Result := FGroupLayout.RowEntry(AIndex) >= 0;
+  end;
+end;
+
+function TCustomThemedVirtualList.GetVisibleItemCount: Integer;
+begin
+  if not UseGroupLayout then Exit(FItemCount);
+  EnsureGroupLayout;
+  Result := FGroupLayout.VisibleCount;
+end;
+
+procedure TCustomThemedVirtualList.PruneHiddenSelection;
+var I: Integer;
+  Changed: Boolean;
+begin
+  Changed := False;
+  if not UseGroupLayout then Exit;
+  EnsureGroupLayout;
+  for I := 0 to FItemCount - 1 do
+    if (FSelected[I] <> 0) and not IsItemVisible(I) then
+    begin
+      FSelected[I] := 0;
+      Dec(FSelectedCount);
+      Changed := True;
+    end;
+  if (FCurrentIndex >= 0) and not IsItemVisible(FCurrentIndex) then
+  begin
+    FCurrentIndex := -1;
+    Changed := True;
+  end;
+  if (FAnchorIndex >= 0) and not IsItemVisible(FAnchorIndex) then FAnchorIndex := -1;
+  if Changed then DoSelectionChanged;
+end;
+
+procedure TCustomThemedVirtualList.GroupLayoutChanged;
+begin
+  InvalidateGroupLayout;
+  if (FUpdateCount > 0) or (csLoading in ComponentState) then Exit;
+  EndCellEdit(False);
+  EnsureGroupLayout;
+  PruneHiddenSelection;
+  FHoverIndex := -1;
+  FPressedIndex := -1;
+  UpdateScrollBar;
+  ScheduleRequest;
+  Invalidate;
+end;
+
+function TCustomThemedVirtualList.IsGroupExpanded(const AGroupKey: string): Boolean;
+begin
+  Result := (FGroupLayout = nil) or FGroupLayout.IsExpanded(AGroupKey);
+end;
+
+procedure TCustomThemedVirtualList.SetGroupExpanded(const AGroupKey: string; AExpanded: Boolean);
+begin
+  if not FAllowGroupCollapse or (FGroupLayout = nil) or (AGroupKey = '') then Exit;
+  if FGroupLayout.IsExpanded(AGroupKey) = AExpanded then Exit;
+  FGroupLayout.SetExpanded(AGroupKey, AExpanded);
+  GroupLayoutChanged;
+  if Assigned(FOnGroupExpandedChanged) then FOnGroupExpandedChanged(Self, AGroupKey, AExpanded);
+end;
+
+procedure TCustomThemedVirtualList.ToggleGroup(const AGroupKey: string);
+begin SetGroupExpanded(AGroupKey, not IsGroupExpanded(AGroupKey)); end;
+
+procedure TCustomThemedVirtualList.CollapseAllGroups;
+begin
+  if not FAllowGroupCollapse or (FGroupLayout = nil) then Exit;
+  FGroupLayout.SetAllExpanded(False);
+  GroupLayoutChanged;
+  if Assigned(FOnGroupExpandedChanged) then FOnGroupExpandedChanged(Self, '', False);
+end;
+
+procedure TCustomThemedVirtualList.ExpandAllGroups;
+begin
+  if FGroupLayout = nil then Exit;
+  FGroupLayout.SetAllExpanded(True);
+  GroupLayoutChanged;
+  if Assigned(FOnGroupExpandedChanged) then FOnGroupExpandedChanged(Self, '', True);
+end;
+
+procedure TCustomThemedVirtualList.ResetGroupState;
+begin
+  if FGroupLayout = nil then Exit;
+  FGroupLayout.ResetGroups;
+  FFocusedGroupKey := '';
+  FPressedGroupKey := '';
+  GroupLayoutChanged;
+  if Assigned(FOnGroupExpandedChanged) then FOnGroupExpandedChanged(Self, '', True);
+end;
+
+function TCustomThemedVirtualList.GroupEntryRect(const Entry: TVirtualListLayoutEntry): TRect;
+var Area: TRect;
+  Top: Int64;
+begin
+  Result := Rect(0, 0, 0, 0);
+  Area := GetItemArea;
+  Top := Int64(Area.Top) + Entry.Top - FScrollOffset;
+  if (Top >= Area.Bottom) or (Top + Entry.Height <= Area.Top) then Exit;
+  Result := Rect(Area.Left, Integer(Top), Area.Right, Integer(Top + Entry.Height));
+end;
+
+function TCustomThemedVirtualList.HitTestGroup(const AX, AY: Integer): Integer;
+var Index: Integer;
+  Area: TRect;
+  Entry: TVirtualListLayoutEntry;
+begin
+  Result := -1;
+  if not UseGroupLayout then Exit;
+  Area := GetItemArea;
+  if not PtInRect(Area, Point(AX, AY)) then Exit;
+  EnsureGroupLayout;
+  Index := FGroupLayout.EntryAt(Int64(FScrollOffset) + AY - Area.Top);
+  if Index < 0 then Exit;
+  Entry := FGroupLayout.Entries[Index];
+  if Entry.Kind = vllGroup then Result := Entry.GroupIndex;
+end;
+
+function TCustomThemedVirtualList.GroupKeyAtPos(const APoint: TPoint): string;
+var Index: Integer;
+begin
+  Result := '';
+  Index := HitTestGroup(APoint.X, APoint.Y);
+  if Index >= 0 then Result := FGroupLayout.Groups[Index].Key;
+end;
+
+procedure TCustomThemedVirtualList.RenderGroupedTable(const AArea: TRect);
+var Index: Integer;
+  Entry: TVirtualListLayoutEntry;
+  Group: TVirtualListLayoutGroup;
+  Item: TThemedVirtualListItemData;
+  Bounds: TRect;
+  HasItem: Boolean;
+begin
+  if NimbusRectIsEmpty(AArea) then Exit;
+  EnsureGroupLayout;
+  Index := FGroupLayout.EntryAt(FScrollOffset);
+  RenderCanvas.PushClip(AArea);
+  try
+    while (Index >= 0) and (Index < FGroupLayout.EntryCount) do
+    begin
+      Entry := FGroupLayout.Entries[Index];
+      if Entry.Top >= Int64(FScrollOffset) + AArea.Height then Break;
+      Bounds := GroupEntryRect(Entry);
+      if Entry.Kind = vllGroup then
+      begin
+        Group := FGroupLayout.Groups[Entry.GroupIndex];
+        TThemedVirtualListRenderer.RenderGroupHeader(RenderCanvas, Bounds, Group.Text, Font, Palette, Color,
+          UseRightToLeftReading, FAllowGroupCollapse, Group.Expanded, Focused and (FFocusedGroupKey = Group.Key));
+      end
+      else
+      begin
+        HasItem := TryGetItemData(Entry.SourceIndex, Item);
+        if Entry.Kind = vllDetails then
+        begin
+          InflateRect(Bounds, -ScaleValue(8), 0);
+          if UseRightToLeftReading then Dec(Bounds.Right, GetCheckColumnWidth)
+          else Inc(Bounds.Left, GetCheckColumnWidth);
+          RenderRowDetails(Entry.SourceIndex, Bounds, Item, HasItem);
+        end
+        else if FShowSeparators and (ResolveRowKind(Entry.SourceIndex, Item) = vlrkSeparator) then
+          TThemedVirtualListRenderer.RenderSeparator(RenderCanvas, Bounds, Palette)
+        else
+        begin
+          RenderTableRow(Entry.SourceIndex, Bounds, Item, HasItem);
+          if FShowRowDetails and HasItem then
+            TThemedVirtualListRenderer.RenderDetailsGlyph(RenderCanvas, GetDetailsGlyphRectFromRow(Bounds),
+              GetDetailsExpanded(Entry.SourceIndex), Palette, Font.Color, UseRightToLeftReading);
+        end;
+      end;
+      Inc(Index);
+    end;
+  finally
+    RenderCanvas.PopClip;
+  end;
 end;
 
 procedure TCustomThemedVirtualList.GlobalFilterBoxChanged(Sender: TObject);
@@ -2444,11 +2746,17 @@ var
   LItem: TThemedVirtualListItemData;
   LIndex, LTop, LHeight, LBaseHeight: Integer;
   LTop64: Int64;
-  LLastGroup, LGroup: string;
   LRowKind: TThemedVirtualListRowKind;
 begin
   Result := Rect(0, 0, 0, 0);
   if (AIndex < 0) or (AIndex >= FItemCount) then Exit;
+  if UseGroupLayout then
+  begin
+    EnsureGroupLayout;
+    LIndex := FGroupLayout.RowEntry(AIndex);
+    if LIndex >= 0 then Result := GroupEntryRect(FGroupLayout.Entries[LIndex]);
+    Exit;
+  end;
   LArea := GetItemArea;
   LBaseHeight := GetItemHeightPixels;
   if not IsTableMode then
@@ -2460,19 +2768,9 @@ begin
   end;
   LIndex := EnsureRange(FScrollOffset div LBaseHeight, 0, Max(0, FItemCount - 1));
   LTop := LArea.Top - (FScrollOffset mod LBaseHeight);
-  LLastGroup := '';
   while (LIndex < FItemCount) and (LTop < LArea.Bottom) do
   begin
     TryGetItemData(LIndex, LItem);
-    if FShowGroupHeaders then
-    begin
-      LGroup := ResolveGroupText(LIndex, LItem);
-      if LGroup <> LLastGroup then
-      begin
-        Inc(LTop, GetGroupHeaderHeightPixels);
-        LLastGroup := LGroup;
-      end;
-    end;
     LRowKind := ResolveRowKind(LIndex, LItem);
     if FShowSeparators and (LRowKind = vlrkSeparator) then LHeight := LBaseHeight else LHeight := ResolveRowHeight(LIndex, LItem);
     if LIndex = AIndex then
@@ -2804,7 +3102,6 @@ var
   LBounds, LDetailsBounds: TRect;
   LItem: TThemedVirtualListItemData;
   LHasItem: Boolean;
-  LLastGroup, LGroup: string;
   LRowKind: TThemedVirtualListRowKind;
 begin
   RenderTableHeader(GetHeaderRect);
@@ -2813,25 +3110,17 @@ begin
     TThemedVirtualListRenderer.RenderEmpty(RenderCanvas, AArea, FEmptyText, Font, Palette, Color, Font.Color, UseRightToLeftReading);
     Exit;
   end;
+  if UseGroupLayout then
+  begin
+    RenderGroupedTable(AArea);
+    Exit;
+  end;
   LBaseHeight := GetItemHeightPixels;
   LIndex := EnsureRange(FScrollOffset div LBaseHeight, 0, FItemCount - 1);
   LTop := AArea.Top - (FScrollOffset mod LBaseHeight);
-  LLastGroup := '';
   while (LIndex < FItemCount) and (LTop < AArea.Bottom) do
   begin
     LHasItem := TryGetItemData(LIndex, LItem);
-    if FShowGroupHeaders then
-    begin
-      LGroup := ResolveGroupText(LIndex, LItem);
-      if LGroup <> LLastGroup then
-      begin
-        LBounds := Rect(AArea.Left, LTop, AArea.Right, Min(AArea.Bottom, LTop + GetGroupHeaderHeightPixels));
-        TThemedVirtualListRenderer.RenderGroupHeader(RenderCanvas, LBounds, LGroup, Font, Palette, Color, UseRightToLeftReading);
-        Inc(LTop, GetGroupHeaderHeightPixels);
-        LLastGroup := LGroup;
-        if LTop >= AArea.Bottom then Break;
-      end;
-    end;
     LRowKind := ResolveRowKind(LIndex, LItem);
     if FShowSeparators and (LRowKind = vlrkSeparator) then
     begin
@@ -2894,7 +3183,12 @@ var
   LArea: TRect;
 begin
   LArea := GetItemArea;
-  LTotal := Int64(FItemCount) * GetItemHeightPixels - LArea.Height;
+  if UseGroupLayout then
+  begin
+    EnsureGroupLayout;
+    LTotal := FGroupLayout.TotalHeight - LArea.Height;
+  end
+  else LTotal := Int64(FItemCount) * GetItemHeightPixels - LArea.Height;
   if LTotal <= 0 then Exit(0);
   if LTotal > High(Integer) then Result := High(Integer) else Result := Integer(LTotal);
 end;
@@ -3017,6 +3311,11 @@ begin
   LBarSize := EnsureRange(ScaleValue(FScrollBarWidth), ScaleValue(6), ScaleValue(18));
   LTopOffset := GetTopOffsetPixels;
   LTotalHeight := Int64(FItemCount) * GetItemHeightPixels;
+  if UseGroupLayout then
+  begin
+    EnsureGroupLayout;
+    LTotalHeight := FGroupLayout.TotalHeight;
+  end;
   LNeedVertical := FScrollBarMode = vlsbAlways;
   LNeedHorizontal := False;
   for I := 0 to 2 do
@@ -3141,6 +3440,7 @@ procedure TCustomThemedVirtualList.SetItemHeight(const AValue: Integer);
 var
   LValue: Integer;
 begin
+  InvalidateGroupLayout;
   if not FStyleMetricsApplying then FCompactRowApplied := False;
   LValue := EnsureRange(AValue, 16, 120);
   if FItemHeight = LValue then Exit;
@@ -3337,6 +3637,7 @@ end;
 procedure TCustomThemedVirtualList.Loaded;
 begin
   inherited Loaded;
+  InvalidateGroupLayout;
   UpdateMetrics;
   UpdateScrollBar;
   UpdateGlobalFilterPlaceholder;
@@ -3348,6 +3649,7 @@ end;
 
 procedure TCustomThemedVirtualList.Resize;
 begin
+  InvalidateGroupLayout;
   inherited Resize;
   UpdateScrollBar;
   UpdateFilterEditorBounds;
@@ -3357,6 +3659,7 @@ end;
 
 procedure TCustomThemedVirtualList.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
+  InvalidateGroupLayout;
   inherited ChangeScale(M, D, isDpiChange);
   if D <> 0 then
   begin
@@ -3374,6 +3677,7 @@ end;
 
 procedure TCustomThemedVirtualList.CMEnabledChanged(var Message: TMessage);
 begin
+  if not Enabled then FPressedGroupKey := '';
   if not Enabled and not (csDestroying in ComponentState) then
   begin
     EndCellEdit(False);
@@ -3395,9 +3699,11 @@ end;
 
 procedure TCustomThemedVirtualList.CMFontChanged(var Message: TMessage);
 begin
+  InvalidateGroupLayout;
   inherited;
   UpdateFilterEditorTheme;
   if FActiveEditor <> nil then FActiveEditor.Font.Assign(Font);
+  if UseGroupLayout then UpdateScrollBar;
   QueueAutoSizeColumns(True);
   Invalidate;
 end;
@@ -3422,12 +3728,14 @@ end;
 
 procedure TCustomThemedVirtualList.CMEnter(var Message: TCMEnter);
 begin
+  if FFocusedGroupKey <> '' then Invalidate;
   InvalidateItem(FCurrentIndex);
   inherited;
 end;
 
 procedure TCustomThemedVirtualList.CMExit(var Message: TCMExit);
 begin
+  if FFocusedGroupKey <> '' then Invalidate;
   InvalidateItem(FCurrentIndex);
   inherited;
 end;
@@ -3469,6 +3777,7 @@ procedure TCustomThemedVirtualList.ClearItemCache;
 var
   I: Integer;
 begin
+  InvalidateGroupLayout;
   CancelPendingRequests(not (csDestroying in ComponentState));
   if FCachePages = nil then Exit;
   for I := FCachePages.Count - 1 downto 0 do TObject(FCachePages[I]).Free;
@@ -3481,6 +3790,7 @@ procedure TCustomThemedVirtualList.ClearCachedPageForIndex(const AIndex: Integer
 var
   I, LPageIndex: Integer;
 begin
+  InvalidateGroupLayout;
   if (FCachePages = nil) or (FPageSize <= 0) or (AIndex < 0) then Exit;
   LPageIndex := AIndex div FPageSize;
   Inc(FCacheGeneration);
@@ -3549,6 +3859,7 @@ var
   I: Integer;
   LPage: TThemedVirtualListCachePage;
 begin
+  InvalidateGroupLayout;
   LPage := nil;
   for I := 0 to FCachePages.Count - 1 do
     if TThemedVirtualListCachePage(FCachePages[I]).PageIndex = APageIndex then
@@ -3709,6 +4020,11 @@ begin
       NormalizeItemData(LItems[J]);
     end;
     SetCachedPage(LRequest.PageIndex, LItems);
+    if UseGroupLayout then
+    begin
+      PruneHiddenSelection;
+      UpdateScrollBar;
+    end;
     Invalidate;
   finally
     LRequest.Free;
@@ -3720,10 +4036,29 @@ var
   LArea: TRect;
   LStartIndex, LEndIndex, LFirstPage, LLastPage, I: Integer;
   LEndIndex64: Int64;
+  Entry: TVirtualListLayoutEntry;
+  EntryIndex: Integer;
 begin
   FRequestPending := False;
   if not HasDataProvider or (FItemCount <= 0) or (FPageSize <= 0) then Exit;
   LArea := GetItemArea;
+  if UseGroupLayout then
+  begin
+    EnsureGroupLayout;
+    EntryIndex := FGroupLayout.EntryAt(FScrollOffset);
+    while (EntryIndex >= 0) and (EntryIndex < FGroupLayout.EntryCount) do
+    begin
+      Entry := FGroupLayout.Entries[EntryIndex];
+      if Entry.Top >= Int64(FScrollOffset) + LArea.Height + 2 * GetItemHeightPixels then Break;
+      I := Entry.SourceIndex div FPageSize;
+      if not IsPageCachedOrLoading(I) then RequestPage(I);
+      Inc(EntryIndex);
+    end;
+    PruneHiddenSelection;
+    UpdateScrollBar;
+    Invalidate;
+    Exit;
+  end;
   LStartIndex := EnsureRange(FScrollOffset div GetItemHeightPixels, 0, FItemCount - 1);
   LEndIndex64 := Int64(LStartIndex) + Max(1, LArea.Height div GetItemHeightPixels) + 4;
   if LEndIndex64 > FItemCount - 1 then LEndIndex := FItemCount - 1 else LEndIndex := Integer(LEndIndex64);
@@ -3766,6 +4101,7 @@ var
   LItem: TThemedVirtualListItemData;
 begin
   if (AIndex < 0) or (AIndex >= FItemCount) then Exit(False);
+  if not FBuildingGroupLayout and not IsItemVisible(AIndex) then Exit(False);
   if HasDataProvider then
   begin
     if TryGetCachedItem(AIndex, LItem) then Exit(LItem.Enabled);
@@ -4008,6 +4344,7 @@ procedure TCustomThemedVirtualList.SetOnlySelected(const AIndex: Integer);
 var
   LChanged: Boolean;
 begin
+  FFocusedGroupKey := '';
   if (AIndex < 0) or (AIndex >= FItemCount) then Exit;
   LChanged := (FSelectedCount <> 1) or not GetSelected(AIndex) or (FCurrentIndex <> AIndex);
   if not LChanged then Exit;
@@ -4105,6 +4442,7 @@ var
   I, LCurrent: Integer;
   LChanged: Boolean;
 begin
+  FFocusedGroupKey := '';
   if not FMultiSelect or (FItemCount = 0) then Exit;
   LChanged := False;
   FSelectedCount := 0;
@@ -4196,12 +4534,26 @@ var
   LItem: TThemedVirtualListItemData;
   LIndex, LTop, LHeight, LBaseHeight: Integer;
   LPosition: Int64;
-  LLastGroup, LGroup: string;
   LRowKind: TThemedVirtualListRowKind;
+  Entry: TVirtualListLayoutEntry;
 begin
   Result := -1;
   LArea := GetItemArea;
   if not PtInRect(LArea, Point(AX, AY)) or (FItemCount <= 0) then Exit;
+  if UseGroupLayout then
+  begin
+    EnsureGroupLayout;
+    LIndex := FGroupLayout.EntryAt(Int64(FScrollOffset) + AY - LArea.Top);
+    if LIndex < 0 then Exit;
+    Entry := FGroupLayout.Entries[LIndex];
+    if Entry.Kind <> vllRow then Exit;
+    if FShowSeparators then
+    begin
+      TryGetItemData(Entry.SourceIndex, LItem);
+      if ResolveRowKind(Entry.SourceIndex, LItem) = vlrkSeparator then Exit;
+    end;
+    Exit(Entry.SourceIndex);
+  end;
   LBaseHeight := GetItemHeightPixels;
   if not IsTableMode then
   begin
@@ -4212,21 +4564,9 @@ begin
   end;
   LIndex := EnsureRange(FScrollOffset div LBaseHeight, 0, FItemCount - 1);
   LTop := LArea.Top - (FScrollOffset mod LBaseHeight);
-  LLastGroup := '';
   while (LIndex < FItemCount) and (LTop < LArea.Bottom) do
   begin
     TryGetItemData(LIndex, LItem);
-    if FShowGroupHeaders then
-    begin
-      LGroup := ResolveGroupText(LIndex, LItem);
-      if LGroup <> LLastGroup then
-      begin
-        LRect := Rect(LArea.Left, LTop, LArea.Right, LTop + GetGroupHeaderHeightPixels);
-        if PtInRect(LRect, Point(AX, AY)) then Exit;
-        Inc(LTop, GetGroupHeaderHeightPixels);
-        LLastGroup := LGroup;
-      end;
-    end;
     LRowKind := ResolveRowKind(LIndex, LItem);
     if FShowSeparators and (LRowKind = vlrkSeparator) then
     begin
@@ -4440,7 +4780,7 @@ end;
 
 procedure TCustomThemedVirtualList.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
-  LIndex, LColumn: Integer;
+  LIndex, LColumn, GroupIndex: Integer;
 begin
   inherited MouseDown(Button, Shift, X, Y);
   if not Enabled then Exit;
@@ -4450,6 +4790,28 @@ begin
     Exit;
   end;
   if TabStop and CanFocus then SetFocus;
+  FPressedGroupKey := '';
+  GroupIndex := -1;
+  if FAllowGroupCollapse then GroupIndex := HitTestGroup(X, Y);
+  if (Button = mbLeft) and (GroupIndex >= 0) then
+  begin
+    EndCellEdit(False);
+    FFocusedGroupKey := FGroupLayout.Groups[GroupIndex].Key;
+    FPressedGroupKey := FFocusedGroupKey;
+    FPressedIndex := -1;
+    MouseCapture := True;
+    Invalidate;
+    Exit;
+  end;
+  if (Button = mbRight) and (GroupIndex >= 0) then
+  begin
+    ClearSelection;
+    FFocusedGroupKey := FGroupLayout.Groups[GroupIndex].Key;
+    Invalidate;
+    Exit;
+  end;
+  if FFocusedGroupKey <> '' then Invalidate;
+  FFocusedGroupKey := '';
   if (Button = mbLeft) and IsTableMode and FShowHeader and PtInRect(GetHeaderRect, Point(X, Y)) then
   begin
     LColumn := HitTestColumnResize(X, Y);
@@ -4525,9 +4887,20 @@ procedure TCustomThemedVirtualList.MouseUp(Button: TMouseButton; Shift: TShiftSt
 var
   LIndex, LPressed, LReorderColumn, LReorderTarget: Integer;
   LPressedCheck, LReorderDragging: Boolean;
+  GroupIndex: Integer;
+  GroupKey: string;
 begin
   inherited MouseUp(Button, Shift, X, Y);
   if Button <> mbLeft then Exit;
+  if FPressedGroupKey <> '' then
+  begin
+    GroupKey := FPressedGroupKey;
+    FPressedGroupKey := '';
+    GroupIndex := HitTestGroup(X, Y);
+    if MouseCapture then MouseCapture := False;
+    if (GroupIndex >= 0) and (FGroupLayout.Groups[GroupIndex].Key = GroupKey) then ToggleGroup(GroupKey);
+    Exit;
+  end;
   if (FResizeColumn >= 0) or (FReorderColumn >= 0) then
   begin
     LReorderColumn := FReorderColumn;
@@ -4602,6 +4975,7 @@ procedure TCustomThemedVirtualList.WMCaptureChanged(var Message: TMessage);
 var
   LPressed: Integer;
 begin
+  FPressedGroupKey := '';
   LPressed := FPressedIndex;
   inherited;
   FPressedIndex := -1;
@@ -4635,6 +5009,121 @@ begin
   Result := True;
 end;
 
+function TCustomThemedVirtualList.HandleGroupKey(var Key: Word; Shift: TShiftState): Boolean;
+var
+  Index, Target, Direction, GroupIndex, Source: Integer;
+  Entry: TVirtualListLayoutEntry;
+  Group: TVirtualListLayoutGroup;
+  Position: Int64;
+begin
+  Result := False;
+  if not UseGroupLayout or not FAllowGroupCollapse then Exit;
+  EnsureGroupLayout;
+  if FGroupLayout.EntryCount = 0 then Exit;
+  Index := -1;
+  GroupIndex := -1;
+  if FFocusedGroupKey <> '' then
+  begin
+    GroupIndex := FGroupLayout.FindGroup(FFocusedGroupKey);
+    if GroupIndex >= 0 then Index := FGroupLayout.Groups[GroupIndex].HeaderEntry
+    else FFocusedGroupKey := '';
+  end;
+  if Index < 0 then
+  begin
+    Index := FGroupLayout.RowEntry(FCurrentIndex);
+    GroupIndex := FGroupLayout.SourceGroup(FCurrentIndex);
+  end;
+  if Key in [VK_LEFT, VK_RIGHT] then
+  begin
+    if GroupIndex >= 0 then
+    begin
+      Group := FGroupLayout.Groups[GroupIndex];
+      if Key = VK_LEFT then
+      begin
+        FFocusedGroupKey := Group.Key;
+        SetGroupExpanded(Group.Key, False);
+        MakeVisible(Group.FirstSource);
+      end
+      else if not Group.Expanded then SetGroupExpanded(Group.Key, True)
+      else if FFocusedGroupKey <> '' then
+      begin
+        Source := FindEnabledIndex(Group.FirstSource, 1);
+        if Source >= 0 then
+        begin
+          FFocusedGroupKey := '';
+          FAnchorIndex := Source;
+          SetOnlySelected(Source);
+          MakeVisible(Source);
+        end;
+      end;
+    end;
+    Key := 0;
+    Exit(True);
+  end;
+  if (FFocusedGroupKey <> '') and (Key in [VK_SPACE, VK_RETURN]) then
+  begin
+    ToggleGroup(FFocusedGroupKey);
+    Key := 0;
+    Exit(True);
+  end;
+  Direction := 1;
+  case Key of
+    VK_DOWN: Target := Index + 1;
+    VK_UP: begin Direction := -1; if Index < 0 then Target := FGroupLayout.EntryCount - 1 else Target := Index - 1; end;
+    VK_HOME: Target := 0;
+    VK_END: begin Direction := -1; Target := FGroupLayout.EntryCount - 1; end;
+    VK_NEXT, VK_PRIOR:
+      begin
+        if Key = VK_PRIOR then Direction := -1;
+        if Index < 0 then Position := FScrollOffset else Position := FGroupLayout.Entries[Index].Top;
+        Position := Max(Int64(0), Min(FGroupLayout.TotalHeight - 1, Position + Int64(Direction) * Max(1, GetItemArea.Height)));
+        Target := FGroupLayout.EntryAt(Position);
+      end;
+  else Exit;
+  end;
+  while (Target >= 0) and (Target < FGroupLayout.EntryCount) do
+  begin
+    Entry := FGroupLayout.Entries[Target];
+    if Entry.Kind = vllGroup then Break;
+    if (Entry.Kind = vllRow) and IsItemEnabled(Entry.SourceIndex) then Break;
+    Inc(Target, Direction);
+  end;
+  if (Target >= 0) and (Target < FGroupLayout.EntryCount) then
+  begin
+    Entry := FGroupLayout.Entries[Target];
+    if Entry.Kind = vllGroup then
+    begin
+      Group := FGroupLayout.Groups[Entry.GroupIndex];
+      if not (ssCtrl in Shift) and not (ssShift in Shift) then ClearSelection;
+      FFocusedGroupKey := Group.Key;
+      Position := Entry.Top;
+      if Position < FScrollOffset then SetScrollOffset(Integer(Min(Position, High(Integer))))
+      else if Position + Entry.Height > Int64(FScrollOffset) + GetItemArea.Height then
+        SetScrollOffset(Integer(Min(Position + Entry.Height - GetItemArea.Height, High(Integer))));
+    end
+    else
+    begin
+      FFocusedGroupKey := '';
+      Source := Entry.SourceIndex;
+      MakeVisible(Source);
+      if FMultiSelect and (ssShift in Shift) then
+      begin
+        if FAnchorIndex < 0 then FAnchorIndex := Source;
+        SelectRange(FAnchorIndex, Source, not (ssCtrl in Shift));
+      end
+      else if FMultiSelect and (ssCtrl in Shift) then FCurrentIndex := Source
+      else
+      begin
+        FAnchorIndex := Source;
+        SetOnlySelected(Source);
+      end;
+    end;
+    Invalidate;
+  end;
+  Key := 0;
+  Result := True;
+end;
+
 procedure TCustomThemedVirtualList.KeyDown(var Key: Word; Shift: TShiftState);
 var
   LTarget, LPage: Integer;
@@ -4642,6 +5131,7 @@ var
 begin
   inherited KeyDown(Key, Shift);
   if not Enabled or (FItemCount = 0) then Exit;
+  if HandleGroupKey(Key, Shift) then Exit;
   LCtrl := ssCtrl in Shift;
   LShift := ssShift in Shift;
   LTarget := FCurrentIndex;
@@ -4729,9 +5219,27 @@ procedure TCustomThemedVirtualList.MakeVisible(const AIndex: Integer);
 var
   LArea: TRect;
   LTop, LBottom, LHeight: Int64;
+  EntryIndex, GroupIndex: Integer;
 begin
   if (AIndex < 0) or (AIndex >= FItemCount) then Exit;
   LArea := GetItemArea;
+  if UseGroupLayout then
+  begin
+    EnsureGroupLayout;
+    EntryIndex := FGroupLayout.RowEntry(AIndex);
+    if EntryIndex < 0 then
+    begin
+      GroupIndex := FGroupLayout.SourceGroup(AIndex);
+      if GroupIndex < 0 then Exit;
+      EntryIndex := FGroupLayout.Groups[GroupIndex].HeaderEntry;
+    end;
+    LTop := FGroupLayout.Entries[EntryIndex].Top;
+    LBottom := LTop + FGroupLayout.Entries[EntryIndex].Height;
+    if LTop < FScrollOffset then SetScrollOffset(Integer(Min(LTop, High(Integer))))
+    else if LBottom > Int64(FScrollOffset) + LArea.Height then
+      SetScrollOffset(Integer(Min(LBottom - LArea.Height, High(Integer))));
+    Exit;
+  end;
   LHeight := GetItemHeightPixels;
   LTop := Int64(AIndex) * LHeight;
   LBottom := LTop + LHeight;
@@ -4742,15 +5250,37 @@ end;
 procedure TCustomThemedVirtualList.ScrollTo(const AIndex: Integer);
 var
   LOffset: Int64;
+  EntryIndex, GroupIndex: Integer;
 begin
   if (AIndex < 0) or (AIndex >= FItemCount) then Exit;
+  if UseGroupLayout then
+  begin
+    EnsureGroupLayout;
+    EntryIndex := FGroupLayout.RowEntry(AIndex);
+    if EntryIndex < 0 then
+    begin
+      GroupIndex := FGroupLayout.SourceGroup(AIndex);
+      if GroupIndex < 0 then Exit;
+      EntryIndex := FGroupLayout.Groups[GroupIndex].HeaderEntry;
+    end;
+    SetScrollOffset(Integer(Min(FGroupLayout.Entries[EntryIndex].Top, High(Integer))));
+    Exit;
+  end;
   LOffset := Int64(AIndex) * GetItemHeightPixels;
   SetScrollOffset(Integer(Min(LOffset, High(Integer))));
 end;
 
 function TCustomThemedVirtualList.GetTopIndex: Integer;
+var EntryIndex: Integer;
 begin
   if FItemCount = 0 then Exit(-1);
+  if UseGroupLayout then
+  begin
+    EnsureGroupLayout;
+    EntryIndex := FGroupLayout.EntryAt(FScrollOffset);
+    if EntryIndex < 0 then Exit(-1);
+    Exit(FGroupLayout.Entries[EntryIndex].SourceIndex);
+  end;
   Result := Min(FItemCount - 1, FScrollOffset div GetItemHeightPixels);
 end;
 
@@ -4774,6 +5304,7 @@ procedure TCustomThemedVirtualList.ToggleDetails(const AIndex: Integer);
 var
   LExpanded: Boolean;
 begin
+  InvalidateGroupLayout;
   if not FShowRowDetails or (AIndex < 0) or (AIndex >= FItemCount) then Exit;
   LExpanded := not GetDetailsExpanded(AIndex);
   FExpandedDetails[AIndex] := Ord(LExpanded);
@@ -4789,6 +5320,7 @@ var
   I: Integer;
   LChanged: Boolean;
 begin
+  InvalidateGroupLayout;
   LChanged := False;
   for I := 0 to Length(FExpandedDetails) - 1 do
     if FExpandedDetails[I] <> 0 then
@@ -4836,6 +5368,7 @@ begin
   Dec(FUpdateCount);
   if FUpdateCount = 0 then
   begin
+    PruneHiddenSelection;
     UpdateScrollBar;
     ScheduleRequest;
     Invalidate;
@@ -4866,6 +5399,7 @@ begin
   ClearItemCache;
   QueueAutoSizeColumns(True);
   if FUpdateCount > 0 then Exit;
+  PruneHiddenSelection;
   UpdateScrollBar;
   ScheduleRequest;
   Invalidate;
@@ -4873,12 +5407,18 @@ end;
 
 procedure TCustomThemedVirtualList.RefreshItem(const AIndex: Integer);
 begin
+  InvalidateGroupLayout;
   if HasDataProvider then
   begin
     ClearCachedPageForIndex(AIndex);
     ScheduleRequest;
   end;
   QueueAutoSizeColumns(False);
+  if UseGroupLayout and (FUpdateCount = 0) then
+  begin
+    PruneHiddenSelection;
+    UpdateScrollBar;
+  end;
   InvalidateItem(AIndex);
 end;
 

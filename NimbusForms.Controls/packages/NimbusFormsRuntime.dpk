@@ -284,6 +284,7 @@ contains
   NimbusForms.Controls.ComboBox in '..\src\NimbusForms.Controls.ComboBox.pas',
   NimbusForms.Controls.ListBox in '..\src\NimbusForms.Controls.ListBox.pas',
   NimbusForms.Controls.VirtualList in '..\src\NimbusForms.Controls.VirtualList.pas',
+  NimbusForms.VirtualList.Layout in '..\src\NimbusForms.VirtualList.Layout.pas',
   NimbusForms.Controls.PropertyGrid.Types in '..\src\NimbusForms.Controls.PropertyGrid.Types.pas',
   NimbusForms.Controls.PropertyGrid.Adapters in '..\src\NimbusForms.Controls.PropertyGrid.Adapters.pas',
   NimbusForms.Rendering.PropertyGrid in '..\src\NimbusForms.Rendering.PropertyGrid.pas',

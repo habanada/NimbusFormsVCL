@@ -188,7 +188,7 @@ type
     class procedure RenderPlaceholderRow(const ACanvas: INimbusRenderCanvas; const ABounds: TRect; const APalette: TThemePalette; const ABackColor: TColor); static;
     class procedure RenderColumnSeparator(const ACanvas: INimbusRenderCanvas; const ABounds: TRect; const APalette: TThemePalette); static;
     class procedure RenderDropIndicator(const ACanvas: INimbusRenderCanvas; const AX, ATop, ABottom: Integer; const APalette: TThemePalette); static;
-    class procedure RenderGroupHeader(const ACanvas: INimbusRenderCanvas; const ABounds: TRect; const AText: string; const AFont: TFont; const APalette: TThemePalette; const ABackColor: TColor; const ARightToLeft: Boolean); static;
+    class procedure RenderGroupHeader(const ACanvas: INimbusRenderCanvas; const ABounds: TRect; const AText: string; const AFont: TFont; const APalette: TThemePalette; const ABackColor: TColor; const ARightToLeft: Boolean; const ACollapsible: Boolean = False; const AExpanded: Boolean = True; const AFocused: Boolean = False); static;
     class procedure RenderSeparator(const ACanvas: INimbusRenderCanvas; const ABounds: TRect; const APalette: TThemePalette); static;
     class procedure RenderDetailsBackground(const ACanvas: INimbusRenderCanvas; const ABounds: TRect; const APalette: TThemePalette; const ABackColor: TColor); static;
     class procedure RenderDetailsGlyph(const ACanvas: INimbusRenderCanvas; const ABounds: TRect; const AExpanded: Boolean; const APalette: TThemePalette; const AForeColor: TColor; const ARightToLeft: Boolean); static;
@@ -1382,10 +1382,10 @@ begin
   ACanvas.DrawLine(NimbusAccentColor(APalette), AX, ATop, AX, ABottom, 2.0);
 end;
 
-class procedure TThemedVirtualListRenderer.RenderGroupHeader(const ACanvas: INimbusRenderCanvas; const ABounds: TRect; const AText: string; const AFont: TFont; const APalette: TThemePalette; const ABackColor: TColor; const ARightToLeft: Boolean);
+class procedure TThemedVirtualListRenderer.RenderGroupHeader(const ACanvas: INimbusRenderCanvas; const ABounds: TRect; const AText: string; const AFont: TFont; const APalette: TThemePalette; const ABackColor: TColor; const ARightToLeft, ACollapsible, AExpanded, AFocused: Boolean);
 var
   LBack, LFore, LBorder, LAccent: TThemeColor;
-  LAccentRect, LTextRect: TRect;
+  LAccentRect, LTextRect, LGlyphRect: TRect;
   LFlags: TNimbusTextFlags;
 begin
   if NimbusRectIsEmpty(ABounds) then Exit;
@@ -1408,6 +1408,21 @@ begin
   ACanvas.FillRectangle(LAccent, LAccentRect);
   LTextRect := ABounds;
   InflateRect(LTextRect, -10, 0);
+  if ACollapsible then
+  begin
+    LGlyphRect := LTextRect;
+    if ARightToLeft then
+    begin
+      LGlyphRect.Left := LGlyphRect.Right - ABounds.Height;
+      Dec(LTextRect.Right, ABounds.Height);
+    end
+    else
+    begin
+      LGlyphRect.Right := LGlyphRect.Left + ABounds.Height;
+      Inc(LTextRect.Left, ABounds.Height);
+    end;
+    RenderDetailsGlyph(ACanvas, LGlyphRect, AExpanded, APalette, clWindowText, ARightToLeft);
+  end;
   LFlags := [ntfSingleLine, ntfVCenter, ntfEndEllipsis, ntfNoPrefix];
   if ARightToLeft then
   begin
@@ -1416,6 +1431,7 @@ begin
   end;
   ACanvas.DrawText(AText, AFont, LFore, LTextRect, LFlags);
   ACanvas.DrawLine(LBorder, ABounds.Left, ABounds.Bottom - 1, ABounds.Right, ABounds.Bottom - 1, 1.0);
+  if AFocused then ACanvas.DrawRectangle(LAccent, ABounds, 1.0);
 end;
 
 class procedure TThemedVirtualListRenderer.RenderSeparator(const ACanvas: INimbusRenderCanvas; const ABounds: TRect; const APalette: TThemePalette);

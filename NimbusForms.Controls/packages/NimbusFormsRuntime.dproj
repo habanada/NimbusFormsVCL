@@ -1,4 +1,4 @@
-﻿<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
     <PropertyGroup>
         <ProjectGuid>{50C5AF7D-CAD0-408D-8DD2-F44AC92DB315}</ProjectGuid>
         <MainSource>NimbusFormsRuntime.dpk</MainSource>
@@ -309,6 +309,7 @@
         <DCCReference Include="..\src\NimbusForms.Controls.ComboBox.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.ListBox.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.VirtualList.pas"/>
+        <DCCReference Include="..\src\NimbusForms.VirtualList.Layout.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.PropertyGrid.Types.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.PropertyGrid.Adapters.pas"/>
         <DCCReference Include="..\src\NimbusForms.Rendering.PropertyGrid.pas"/>

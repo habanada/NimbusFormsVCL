@@ -48,6 +48,9 @@ For split-container child controls and DFM compatibility, see the
 For caption sizing, wrapping and ellipsis behavior, see the
 [text layout guide](NimbusForms.Controls/TEXT-LAYOUT.md).
 
+For collapsible virtual-list groups, stable keys, selection and keyboard behavior,
+see the [virtual-list grouping guide](NimbusForms.Controls/VIRTUAL-LIST.md).
+
 Build and source-check scripts locate the checkout relative to themselves; no
 fixed drive or checkout folder is required. CodeEditor and LogViewer regression
 executables locate fixtures relative to the checkout and must run inside it.
