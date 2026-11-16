@@ -194,6 +194,7 @@ type
     procedure RenderControl(const ADC: HDC);
     procedure RenderControlBuffered(const ADC: HDC; const AUpdateRect: TRect);
     procedure CMMouseLeave(var Message: TMessage); message CM_MOUSELEAVE;
+    procedure CMDesignHitTest(var Message: TCMDesignHitTest); message CM_DESIGNHITTEST;
     procedure CMShowingChanged(var Message: TMessage); message CM_SHOWINGCHANGED;
     procedure CMEnabledChanged(var Message: TMessage); message CM_ENABLEDCHANGED;
     procedure CMFontChanged(var Message: TMessage); message CM_FONTCHANGED;
@@ -364,6 +365,7 @@ type
   TThemedTabHeaderInput = class(TGraphicControl)
   private
     FOwnerControl: TCustomThemedTabControl;
+    procedure CMDesignHitTest(var Message: TCMDesignHitTest); message CM_DESIGNHITTEST;
     procedure CMMouseLeave(var Message: TMessage); message CM_MOUSELEAVE;
     procedure WMMouseMove(var Message: TWMMouseMove); message WM_MOUSEMOVE;
     procedure WMMouseWheel(var Message: TWMMouseWheel); message WM_MOUSEWHEEL;
@@ -392,6 +394,12 @@ end;
 
 procedure TThemedTabHeaderInput.Paint;
 begin
+end;
+
+procedure TThemedTabHeaderInput.CMDesignHitTest(var Message: TCMDesignHitTest);
+begin
+  if FOwnerControl <> nil then FOwnerControl.CMDesignHitTest(Message)
+  else Message.Result := 0;
 end;
 
 procedure TThemedTabHeaderInput.CMMouseLeave(var Message: TMessage);
@@ -1818,6 +1826,16 @@ procedure TCustomThemedTabControl.Change;
 begin
   inherited Change;
   EnsureActiveTabVisible;
+end;
+
+procedure TCustomThemedTabControl.CMDesignHitTest(var Message: TCMDesignHitTest);
+var
+  LPoint: TPoint;
+begin
+  inherited;
+  if Message.Result <> 0 then Exit;
+  LPoint := Point(Message.XPos, Message.YPos);
+  if IsPointInHeader(LPoint) and ((HitTestTab(LPoint) >= 0) or (HitTestOverflowButton(LPoint) >= 0)) then Message.Result := 1;
 end;
 
 procedure TCustomThemedTabControl.CMShowingChanged(var Message: TMessage);

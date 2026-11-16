@@ -432,11 +432,21 @@ begin
 end;
 
 procedure TNimbusRenderCanvas.DrawRectangle(const AColor: TThemeColor; const ARect: TRect; const AWidth: Single);
+var
+  LWidth: Integer;
 begin
   if (FGraphics = nil) or NimbusRectIsEmpty(ARect) or (AWidth <= 0) then
     Exit;
-  SetPen(AColor, AWidth);
-  FGraphics.DrawRectangle(FPen, ARect.Left, ARect.Top, ARect.Width - 1, ARect.Height - 1);
+  LWidth := Max(1, Round(AWidth));
+  if (LWidth * 2 >= ARect.Width) or (LWidth * 2 >= ARect.Height) then
+  begin
+    FillRectangle(AColor, ARect);
+    Exit;
+  end;
+  FillRectangle(AColor, Rect(ARect.Left, ARect.Top, ARect.Right, ARect.Top + LWidth));
+  FillRectangle(AColor, Rect(ARect.Left, ARect.Bottom - LWidth, ARect.Right, ARect.Bottom));
+  FillRectangle(AColor, Rect(ARect.Left, ARect.Top + LWidth, ARect.Left + LWidth, ARect.Bottom - LWidth));
+  FillRectangle(AColor, Rect(ARect.Right - LWidth, ARect.Top + LWidth, ARect.Right, ARect.Bottom - LWidth));
 end;
 
 procedure TNimbusRenderCanvas.FillRoundedRectangle(const AColor: TThemeColor; const ARect: TRect; const ARadius: Integer);
@@ -462,7 +472,7 @@ begin
     DrawRectangle(AColor, ARect, AWidth);
     Exit;
   end;
-  BuildRoundedPath(ARect, ARadius);
+  BuildRoundedPath(Rect(ARect.Left, ARect.Top, ARect.Right - 1, ARect.Bottom - 1), ARadius);
   SetPen(AColor, AWidth);
   FGraphics.DrawPath(FPen, FPath);
 end;
