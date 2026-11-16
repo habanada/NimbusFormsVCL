@@ -23,7 +23,6 @@ type
   TCustomThemedHexInspector = class(TCustomControl, IThemeAware)
   private
     FAccessible: IAccessible;
-    procedure WMGetObject(var Message: TMessage); message WM_GETOBJECT;
     FTheme: THexTheme;
     FRenderSurface: IHexRenderSurface;
     FRows: TArray<TInspectorRow>;
@@ -41,6 +40,7 @@ type
     procedure SetBigEndian(const AValue: Boolean);
     procedure CMMouseLeave(var Message: TMessage); message CM_MOUSELEAVE;
     procedure WMEraseBkgnd(var Message: TWMEraseBkgnd); message WM_ERASEBKGND;
+    procedure WMGetObject(var Message: TMessage); message WM_GETOBJECT;
   protected
     procedure DestroyWnd; override;
     procedure Paint; override;

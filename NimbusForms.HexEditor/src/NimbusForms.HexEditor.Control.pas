@@ -88,7 +88,6 @@ type
   TCustomThemedHexEditor = class(TCustomControl, IThemeAware)
   private
     FAccessible: IAccessible;
-    procedure WMGetObject(var Message: TMessage); message WM_GETOBJECT;
     FRenderer: THexRenderer;
     FRenderSurface: IHexRenderSurface;
     FMeasureSurface: IHexRenderSurface;
@@ -204,6 +203,7 @@ type
     procedure WMEraseBkgnd(var Message: TWMEraseBkgnd); message WM_ERASEBKGND;
     procedure CMEnabledChanged(var Message: TMessage); message CM_ENABLEDCHANGED;
     procedure CMFontChanged(var Message: TMessage); message CM_FONTCHANGED;
+    procedure WMGetObject(var Message: TMessage); message WM_GETOBJECT;
   protected
     procedure DestroyWnd; override;
     procedure CreateParams(var Params: TCreateParams); override;

@@ -19,7 +19,6 @@ uses
   NimbusForms.Grid.Cell,
   NimbusForms.Grid.ViewRow,
   NimbusForms.Grid.HitInfo,
-  NimbusForms.Grid.ControlApi,
   NimbusForms.Grid.DataControllerIntf,
   NimbusForms.Grid.ControlMasterDetail;
 
@@ -128,7 +127,10 @@ begin
       LCell := GetCell(ARowIndex, I);
       if LCell = nil then Continue;
       try
-        LText := TThemedGridControlApi.GetExportCellText(LCell);
+        if LCell.DisplayText <> '' then LText := LCell.DisplayText
+        else if not LCell.DisplayValue.IsEmpty then LText := LCell.DisplayValue.ToString
+        else if not LCell.Value.IsEmpty then LText := LCell.Value.ToString
+        else LText := '';
       finally
         LCell.Free;
       end;

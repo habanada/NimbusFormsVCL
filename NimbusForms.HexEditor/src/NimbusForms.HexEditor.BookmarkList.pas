@@ -34,7 +34,6 @@ type
   TCustomThemedHexBookmarkList = class(TCustomControl, IThemeAware)
   private
     FAccessible: IAccessible;
-    procedure WMGetObject(var Message: TMessage); message WM_GETOBJECT;
     FTheme: THexTheme;
     FRenderSurface: IHexRenderSurface;
     FItems: TList<TBookmarkRow>;
@@ -59,6 +58,7 @@ type
     procedure DoSelected(const AIndex: Integer);
     procedure CMMouseLeave(var Message: TMessage); message CM_MOUSELEAVE;
     procedure WMEraseBkgnd(var Message: TWMEraseBkgnd); message WM_ERASEBKGND;
+    procedure WMGetObject(var Message: TMessage); message WM_GETOBJECT;
   protected
     procedure DestroyWnd; override;
     procedure Paint; override;
