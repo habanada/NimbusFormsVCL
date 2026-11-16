@@ -12,15 +12,18 @@ interface
 
 uses
   Winapi.Messages,
+  Winapi.oleacc,
   System.Classes,
   Vcl.Controls,
   NimbusForms.Theming.Palette,
   NimbusForms.Controls.Types,
+  NimbusForms.Controls.Accessibility,
   NimbusForms.Rendering.Canvas;
 
 type
-  TCustomNimbusControl = class(TCustomControl, IThemeAware)
+  TCustomNimbusControl = class(TCustomControl, IThemeAware, INimbusAccessibleSource)
   private
+    FAccessible: IAccessible;
     FPalette: TThemePalette;
     FRenderCanvas: INimbusRenderCanvas;
     FThemeRegistered: Boolean;
@@ -28,7 +31,15 @@ type
     procedure SetStyleMode(const AValue: TThemedControlStyleMode);
     procedure WMEraseBkgnd(var Message: TWMEraseBkgnd); message WM_ERASEBKGND;
     procedure CMShowingChanged(var Message: TMessage); message CM_SHOWINGCHANGED;
+    procedure WMGetObject(var Message: TMessage); message WM_GETOBJECT;
   protected
+    function GetAccessibleName: string; virtual;
+    function GetAccessibleValue: string; virtual;
+    function GetAccessibleRole: Integer; virtual;
+    function GetAccessibleState: Integer; virtual;
+    function GetAccessibleDefaultAction: string; virtual;
+    function DoAccessibleDefaultAction: Boolean; virtual;
+    procedure DestroyWnd; override;
     procedure Loaded; override;
     procedure CMEnabledChanged(var Message: TMessage); message CM_ENABLEDCHANGED;
     procedure CMFontChanged(var Message: TMessage); message CM_FONTCHANGED;
@@ -49,6 +60,7 @@ implementation
 
 uses
   Winapi.Windows,
+  System.SysUtils,
   NimbusForms.Theming.Manager,
   NimbusForms.Rendering.Types;
 
@@ -63,6 +75,8 @@ end;
 
 destructor TCustomNimbusControl.Destroy;
 begin
+  if FAccessible <> nil then (FAccessible as TNimbusAccessible).Detach;
+  FAccessible := nil;
   if FThemeRegistered then
   begin
     ThemeManager.UnregisterAware(Self);
@@ -134,6 +148,59 @@ begin
     if (Height = ANormalHeight) or (Height = LNormal) then Height := LCompact;
   end
   else if (Height = ACompactHeight) or (Height = LCompact) then Height := LNormal;
+end;
+
+procedure TCustomNimbusControl.DestroyWnd;
+begin
+  if FAccessible <> nil then (FAccessible as TNimbusAccessible).Detach;
+  FAccessible := nil;
+  inherited DestroyWnd;
+end;
+
+procedure TCustomNimbusControl.WMGetObject(var Message: TMessage);
+begin
+  if (Integer(Message.LParam) = OBJID_CLIENT) and not (csDesigning in ComponentState) and HandleAllocated then
+  begin
+    if FAccessible = nil then FAccessible := TNimbusAccessible.Obtain(Handle, Self);
+    if FAccessible <> nil then
+    begin
+      Message.Result := LresultFromObject(IID_IAccessible, Message.WParam, FAccessible);
+      Exit;
+    end;
+  end;
+  inherited;
+end;
+
+function TCustomNimbusControl.GetAccessibleName: string;
+begin
+  Result := StringReplace(Text, '&', '', [rfReplaceAll]);
+  if Result = '' then Result := GetShortHint(Hint);
+end;
+
+function TCustomNimbusControl.GetAccessibleValue: string;
+begin
+  Result := '';
+end;
+
+function TCustomNimbusControl.GetAccessibleRole: Integer;
+begin
+  Result := -1;
+end;
+
+function TCustomNimbusControl.GetAccessibleState: Integer;
+begin
+  Result := 0;
+  if TabStop and Enabled then Result := STATE_SYSTEM_FOCUSABLE;
+end;
+
+function TCustomNimbusControl.GetAccessibleDefaultAction: string;
+begin
+  Result := '';
+end;
+
+function TCustomNimbusControl.DoAccessibleDefaultAction: Boolean;
+begin
+  Result := False;
 end;
 
 procedure TCustomNimbusControl.WMEraseBkgnd(var Message: TWMEraseBkgnd);

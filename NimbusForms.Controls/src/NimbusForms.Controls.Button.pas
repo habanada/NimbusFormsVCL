@@ -192,6 +192,10 @@ type
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure Paint; override;
     procedure Click; override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleState: Integer; override;
+    function GetAccessibleDefaultAction: string; override;
+    function DoAccessibleDefaultAction: Boolean; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
@@ -383,6 +387,7 @@ implementation
 
 uses
   System.Math,
+  Winapi.oleacc,
   Vcl.Forms,
   NimbusForms.Rendering.Types;
 
@@ -540,6 +545,28 @@ begin
   if FFocusStyle = AValue then Exit;
   FFocusStyle := AValue;
   Invalidate;
+end;
+
+function TCustomThemedButton.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_PUSHBUTTON;
+end;
+
+function TCustomThemedButton.GetAccessibleState: Integer;
+begin
+  Result := inherited GetAccessibleState;
+  if Checked then Result := Result or STATE_SYSTEM_PRESSED;
+end;
+
+function TCustomThemedButton.GetAccessibleDefaultAction: string;
+begin
+  Result := 'Press';
+end;
+
+function TCustomThemedButton.DoAccessibleDefaultAction: Boolean;
+begin
+  Result := Enabled;
+  if Result then Click;
 end;
 
 procedure TCustomThemedButton.SetTextAlign(const AValue: TThemedContentAlignment);

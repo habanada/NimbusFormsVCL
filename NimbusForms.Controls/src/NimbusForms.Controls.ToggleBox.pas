@@ -111,6 +111,10 @@ type
     procedure ActionChange(Sender: TObject; CheckDefaults: Boolean); override;
     procedure Paint; override;
     procedure Click; override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleState: Integer; override;
+    function GetAccessibleDefaultAction: string; override;
+    function DoAccessibleDefaultAction: Boolean; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
@@ -216,6 +220,7 @@ implementation
 
 uses
   System.Math,
+  Winapi.oleacc,
   Vcl.Forms,
   Vcl.ActnList,
   NimbusForms.Controls.Strings,
@@ -502,6 +507,28 @@ begin
   finally
     FSynchronizingAction := False;
   end;
+end;
+
+function TCustomThemedToggleBox.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_CHECKBUTTON;
+end;
+
+function TCustomThemedToggleBox.GetAccessibleState: Integer;
+begin
+  Result := inherited GetAccessibleState;
+  if Checked then Result := Result or STATE_SYSTEM_CHECKED;
+end;
+
+function TCustomThemedToggleBox.GetAccessibleDefaultAction: string;
+begin
+  Result := 'Toggle';
+end;
+
+function TCustomThemedToggleBox.DoAccessibleDefaultAction: Boolean;
+begin
+  Result := Enabled;
+  if Result then Click;
 end;
 
 procedure TCustomThemedToggleBox.SetTextMode(const AValue: TToggleTextMode);

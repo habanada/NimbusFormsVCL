@@ -41,6 +41,10 @@ type
     procedure DoCheckedChanged; virtual;
     procedure Paint; override;
     procedure Click; override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleState: Integer; override;
+    function GetAccessibleDefaultAction: string; override;
+    function DoAccessibleDefaultAction: Boolean; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
@@ -99,6 +103,7 @@ implementation
 
 uses
   System.Math,
+  Winapi.oleacc,
   Vcl.Forms,
   NimbusForms.Rendering.Types,
   NimbusForms.Rendering.RadioButton;
@@ -191,6 +196,28 @@ begin
   if Enabled and FAutoCheck then
     SetChecked(True);
   inherited Click;
+end;
+
+function TCustomThemedRadioButton.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_RADIOBUTTON;
+end;
+
+function TCustomThemedRadioButton.GetAccessibleState: Integer;
+begin
+  Result := inherited GetAccessibleState;
+  if Checked then Result := Result or STATE_SYSTEM_CHECKED;
+end;
+
+function TCustomThemedRadioButton.GetAccessibleDefaultAction: string;
+begin
+  Result := 'Select';
+end;
+
+function TCustomThemedRadioButton.DoAccessibleDefaultAction: Boolean;
+begin
+  Result := Enabled;
+  if Result then Click;
 end;
 
 procedure TCustomThemedRadioButton.CMMouseEnter(var Message: TMessage);

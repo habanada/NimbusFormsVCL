@@ -59,6 +59,7 @@ contains
   NimbusForms.Theming.Presets in '..\..\NimbusForms.Theming\src\NimbusForms.Theming.Presets.pas',
   NimbusForms.Theming.Manager in '..\..\NimbusForms.Theming\src\NimbusForms.Theming.Manager.pas',
   NimbusForms.Controls.Types in '..\src\NimbusForms.Controls.Types.pas',
+  NimbusForms.Controls.Accessibility in '..\src\NimbusForms.Controls.Accessibility.pas',
   NimbusForms.Controls.Base in '..\src\NimbusForms.Controls.Base.pas',
   NimbusForms.Controls.LogViewer.Types in '..\src\NimbusForms.Controls.LogViewer.Types.pas',
   NimbusForms.Controls.LogViewer.Encoding in '..\src\NimbusForms.Controls.LogViewer.Encoding.pas',
