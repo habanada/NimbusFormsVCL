@@ -85,6 +85,17 @@ type
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleChildCount: Integer; override;
+    function GetAccessibleChildName(const AIndex: Integer): string; override;
+    function GetAccessibleChildValue(const AIndex: Integer): string; override;
+    function GetAccessibleChildState(const AIndex: Integer): Integer; override;
+    function GetAccessibleChildRect(const AIndex: Integer): TRect; override;
+    function GetAccessibleChildDefaultAction(const AIndex: Integer): string; override;
+    function DoAccessibleChildDefaultAction(const AIndex: Integer): Boolean; override;
+    function GetAccessibleChildAt(const APoint: TPoint): Integer; override;
+    function GetAccessibleFocusedChild: Integer; override;
+    procedure SelectAccessibleChild(const AIndex: Integer); override;
     procedure DoStepChanged; virtual;
     procedure DoStepChanging(AOldIndex, ANewIndex: Integer; var AAllow: Boolean); virtual;
     procedure DoStepIndexChanged(AOldIndex, ANewIndex: Integer); virtual;
@@ -148,7 +159,7 @@ type
 implementation
 
 uses
-  Winapi.Windows, System.SysUtils, System.Math;
+  Winapi.Windows, Winapi.oleacc, System.SysUtils, System.Math;
 
 constructor TThemedStepItem.Create(Collection: TCollection);
 begin
@@ -377,6 +388,7 @@ end;
 
 procedure TCustomThemedStepIndicator.DoStepChanged;
 begin
+  NotifyAccessibleEvent(EVENT_OBJECT_SELECTION, FCurrentStep);
   if Assigned(FOnStepChanged) then FOnStepChanged(Self);
 end;
 
@@ -392,6 +404,98 @@ begin
     LSize := FCircleSize;
   end;
   Result := Max(6, ScaleValue(LSize));
+end;
+
+function TCustomThemedStepIndicator.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_LIST;
+end;
+
+function TCustomThemedStepIndicator.GetAccessibleChildCount: Integer;
+begin
+  Result := FSteps.Count;
+end;
+
+function TCustomThemedStepIndicator.GetAccessibleChildName(const AIndex: Integer): string;
+begin
+  Result := '';
+  if (AIndex < 0) or (AIndex >= FSteps.Count) then Exit;
+  Result := FSteps[AIndex].Caption;
+  if Result = '' then Result := FSteps[AIndex].Hint;
+  if Result = '' then Result := IntToStr(AIndex + 1);
+end;
+
+function TCustomThemedStepIndicator.GetAccessibleChildValue(const AIndex: Integer): string;
+var
+  LStatus: TThemedStepStatus;
+begin
+  Result := '';
+  if (AIndex < 0) or (AIndex >= FSteps.Count) then Exit;
+  LStatus := FSteps[AIndex].Status;
+  if LStatus = tssAutomatic then
+  begin
+    if AIndex < FCurrentStep then LStatus := tssCompleted
+    else if AIndex = FCurrentStep then LStatus := tssActive
+    else LStatus := tssPending;
+  end;
+  case LStatus of
+    tssPending: Result := 'Pending';
+    tssActive: Result := 'Active';
+    tssCompleted: Result := 'Completed';
+    tssWarning: Result := 'Warning';
+    tssFailed: Result := 'Failed';
+  end;
+end;
+
+function TCustomThemedStepIndicator.GetAccessibleChildState(const AIndex: Integer): Integer;
+begin
+  Result := STATE_SYSTEM_SELECTABLE;
+  if FAllowNavigation and not FReadOnly then Result := Result or STATE_SYSTEM_FOCUSABLE;
+  if AIndex = FCurrentStep then
+  begin
+    Result := Result or STATE_SYSTEM_SELECTED;
+    if Focused then Result := Result or STATE_SYSTEM_FOCUSED;
+  end;
+end;
+
+function TCustomThemedStepIndicator.GetAccessibleChildRect(const AIndex: Integer): TRect;
+var
+  LSlot, LCenterX, LPad, LRadius: Integer;
+begin
+  Result := TRect.Empty;
+  if (AIndex < 0) or (AIndex >= FSteps.Count) then Exit;
+  LRadius := EffectiveCircleSize div 2;
+  LPad := Max(LRadius + 3, ScaleValue(12));
+  LSlot := Max(EffectiveCircleSize, Width div Max(1, FSteps.Count));
+  if FSteps.Count = 1 then LCenterX := Width div 2
+  else LCenterX := LPad + MulDiv(Max(0, Width - LPad * 2), AIndex, FSteps.Count - 1);
+  Result := Rect(Max(0, LCenterX - LSlot div 2), 0, Min(Width, LCenterX + LSlot div 2), Height);
+end;
+
+function TCustomThemedStepIndicator.GetAccessibleChildDefaultAction(const AIndex: Integer): string;
+begin
+  if FAllowNavigation and not FReadOnly then Result := 'Go to step' else Result := '';
+end;
+
+function TCustomThemedStepIndicator.DoAccessibleChildDefaultAction(const AIndex: Integer): Boolean;
+begin
+  Result := FAllowNavigation and not FReadOnly and (AIndex >= 0) and (AIndex < FSteps.Count);
+  if Result then NavigateTo(AIndex);
+end;
+
+function TCustomThemedStepIndicator.GetAccessibleChildAt(const APoint: TPoint): Integer;
+begin
+  Result := StepAt(APoint.X, APoint.Y);
+end;
+
+function TCustomThemedStepIndicator.GetAccessibleFocusedChild: Integer;
+begin
+  if (FCurrentStep >= 0) and (FCurrentStep < FSteps.Count) then Result := FCurrentStep else Result := -1;
+end;
+
+procedure TCustomThemedStepIndicator.SelectAccessibleChild(const AIndex: Integer);
+begin
+  if FAllowNavigation and not FReadOnly and (AIndex >= 0) and (AIndex < FSteps.Count) then NavigateTo(AIndex);
 end;
 
 function TCustomThemedStepIndicator.StepAt(const X, Y: Integer): Integer;

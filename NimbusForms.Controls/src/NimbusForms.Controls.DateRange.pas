@@ -103,6 +103,7 @@ type
     procedure CMMouseLeave(var Message: TMessage); message CM_MOUSELEAVE;
     procedure CMCancelMode(var Message: TCMCancelMode); message CM_CANCELMODE;
   protected
+    function GetAccessibleRole: Integer; override;
     procedure StyleModeChanged; override;
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
@@ -195,6 +196,7 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   NimbusForms.Rendering.Types;
 
 resourcestring
@@ -206,6 +208,11 @@ resourcestring
   SDateRangeThisMonth = 'This month';
   SDateRangeStart = 'Start date';
   SDateRangeEnd = 'End date';
+
+function TCustomThemedDateRangePicker.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_COMBOBOX;
+end;
 
 constructor TCustomThemedDateRangePicker.Create(AOwner: TComponent);
 begin

@@ -18,10 +18,20 @@ uses
 type
   TNimbusKeyboardEdit = class(TEdit)
   protected
+    procedure CreateWnd; override;
     procedure WMGetDlgCode(var Message: TMessage); message WM_GETDLGCODE;
   end;
 
 implementation
+
+uses
+  Winapi.UxTheme;
+
+procedure TNimbusKeyboardEdit.CreateWnd;
+begin
+  inherited CreateWnd;
+  SetWindowTheme(Handle, '', '');
+end;
 
 procedure TNimbusKeyboardEdit.WMGetDlgCode(var Message: TMessage);
 var

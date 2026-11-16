@@ -46,6 +46,10 @@ type
     procedure DoCheckedChanged; virtual;
     procedure Paint; override;
     procedure Click; override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleState: Integer; override;
+    function GetAccessibleDefaultAction: string; override;
+    function DoAccessibleDefaultAction: Boolean; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
@@ -108,6 +112,7 @@ implementation
 
 uses
   System.Math,
+  Winapi.oleacc,
   Vcl.Forms,
   NimbusForms.Rendering.Types,
   NimbusForms.Rendering.CheckBox;
@@ -205,6 +210,7 @@ end;
 
 procedure TCustomThemedCheckBox.DoCheckedChanged;
 begin
+  NotifyAccessibleEvent(EVENT_OBJECT_STATECHANGE);
   if Assigned(FOnCheckedChanged) then
     FOnCheckedChanged(Self);
 end;
@@ -226,6 +232,31 @@ begin
   if Enabled then
     AdvanceState;
   inherited Click;
+end;
+
+function TCustomThemedCheckBox.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_CHECKBUTTON;
+end;
+
+function TCustomThemedCheckBox.GetAccessibleState: Integer;
+begin
+  Result := inherited GetAccessibleState;
+  case State of
+    cbChecked: Result := Result or STATE_SYSTEM_CHECKED;
+    cbGrayed: Result := Result or STATE_SYSTEM_MIXED;
+  end;
+end;
+
+function TCustomThemedCheckBox.GetAccessibleDefaultAction: string;
+begin
+  if State = cbChecked then Result := 'Uncheck' else Result := 'Check';
+end;
+
+function TCustomThemedCheckBox.DoAccessibleDefaultAction: Boolean;
+begin
+  Result := Enabled;
+  if Result then Click;
 end;
 
 procedure TCustomThemedCheckBox.CMMouseEnter(var Message: TMessage);

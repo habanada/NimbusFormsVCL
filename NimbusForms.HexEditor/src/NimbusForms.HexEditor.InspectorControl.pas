@@ -5,6 +5,7 @@ interface
 uses
   Winapi.Windows,
   Winapi.Messages,
+  Winapi.oleacc,
   System.Classes,
   System.SysUtils,
   System.Types,
@@ -21,6 +22,7 @@ uses
 type
   TCustomThemedHexInspector = class(TCustomControl, IThemeAware)
   private
+    FAccessible: IAccessible;
     FTheme: THexTheme;
     FRenderSurface: IHexRenderSurface;
     FRows: TArray<TInspectorRow>;
@@ -38,7 +40,9 @@ type
     procedure SetBigEndian(const AValue: Boolean);
     procedure CMMouseLeave(var Message: TMessage); message CM_MOUSELEAVE;
     procedure WMEraseBkgnd(var Message: TWMEraseBkgnd); message WM_ERASEBKGND;
+    procedure WMGetObject(var Message: TMessage); message WM_GETOBJECT;
   protected
+    procedure DestroyWnd; override;
     procedure Paint; override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
@@ -68,6 +72,7 @@ type
 implementation
 
 uses
+  NimbusForms.Theming.Accessibility,
   System.Math,
   NimbusForms.Theming.Manager;
 
@@ -95,8 +100,20 @@ begin
   ThemeManager.RegisterAware(Self);
 end;
 
+procedure TCustomThemedHexInspector.WMGetObject(var Message: TMessage);
+begin
+  if not TNimbusAccessible.Answer(Self, ROLE_SYSTEM_TABLE, FAccessible, Message) then inherited;
+end;
+
+procedure TCustomThemedHexInspector.DestroyWnd;
+begin
+  TNimbusAccessible.Release(FAccessible);
+  inherited DestroyWnd;
+end;
+
 destructor TCustomThemedHexInspector.Destroy;
 begin
+  TNimbusAccessible.Release(FAccessible);
   ThemeManager.UnregisterAware(Self);
   if FRenderSurface <> nil then FRenderSurface.EndRender;
   FRenderSurface := nil;

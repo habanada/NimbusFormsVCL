@@ -33,6 +33,8 @@ type
     procedure StyleModeChanged; override;
     procedure DoChange; virtual;
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleValue: string; override;
     property Minimum: Integer read FMinimum write SetMinimum default 0;
     property Maximum: Integer read FMaximum write SetMaximum default 100;
     property Position: Integer read FPosition write SetPosition default 0;
@@ -69,6 +71,9 @@ type
 implementation
 
 uses
+  Winapi.Windows,
+  Winapi.oleacc,
+  System.SysUtils,
   NimbusForms.Rendering.ProgressBar;
 
 constructor TCustomThemedProgressBar.Create(AOwner: TComponent);
@@ -154,8 +159,20 @@ end;
 
 procedure TCustomThemedProgressBar.DoChange;
 begin
+  NotifyAccessibleEvent(EVENT_OBJECT_VALUECHANGE);
   if Assigned(FOnChange) then
     FOnChange(Self);
+end;
+
+function TCustomThemedProgressBar.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_PROGRESSBAR;
+end;
+
+function TCustomThemedProgressBar.GetAccessibleValue: string;
+begin
+  if FMaximum > FMinimum then Result := IntToStr(Round((FPosition - FMinimum) * 100 / (FMaximum - FMinimum))) + '%'
+  else Result := IntToStr(FPosition);
 end;
 
 procedure TCustomThemedProgressBar.StepBy(const ADelta: Integer);

@@ -62,6 +62,8 @@ type
     procedure Loaded; override;
     procedure CreateWnd; override;
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleValue: string; override;
     procedure Resize; override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
@@ -122,7 +124,18 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   System.Math, NimbusForms.Rendering.Types;
+
+function TCustomThemedTagInput.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_TEXT;
+end;
+
+function TCustomThemedTagInput.GetAccessibleValue: string;
+begin
+  Result := Tags.CommaText;
+end;
 
 constructor TCustomThemedTagInput.Create(AOwner: TComponent);
 begin

@@ -114,6 +114,8 @@ type
     function GetInitials: string;
   protected
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleName: string; override;
     procedure Resize; override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
@@ -254,6 +256,7 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   System.SysUtils, System.Math, Winapi.Windows, Vcl.Imaging.pngimage, Vcl.Imaging.jpeg, NimbusForms.Rendering.Types;
 
 resourcestring
@@ -568,6 +571,17 @@ begin
   if Enabled and (Hit.Part in [tapStatus, tapCounter, tapStar, tapBadge]) and Assigned(FOnBadgeContextPopup) then
     FOnBadgeContextPopup(Self, Hit, MousePos, Handled);
   if not Handled then inherited;
+end;
+
+function TCustomThemedAvatar.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_GRAPHIC;
+end;
+
+function TCustomThemedAvatar.GetAccessibleName: string;
+begin
+  Result := FText;
+  if Result = '' then Result := inherited GetAccessibleName;
 end;
 
 constructor TCustomThemedAvatar.Create(AOwner: TComponent);

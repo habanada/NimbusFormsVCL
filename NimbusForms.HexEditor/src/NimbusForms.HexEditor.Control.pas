@@ -5,6 +5,7 @@ interface
 uses
   Winapi.Windows,
   Winapi.Messages,
+  Winapi.oleacc,
   System.Classes,
   System.SysUtils,
   System.Types,
@@ -86,6 +87,7 @@ type
 
   TCustomThemedHexEditor = class(TCustomControl, IThemeAware)
   private
+    FAccessible: IAccessible;
     FRenderer: THexRenderer;
     FRenderSurface: IHexRenderSurface;
     FMeasureSurface: IHexRenderSurface;
@@ -201,7 +203,9 @@ type
     procedure WMEraseBkgnd(var Message: TWMEraseBkgnd); message WM_ERASEBKGND;
     procedure CMEnabledChanged(var Message: TMessage); message CM_ENABLEDCHANGED;
     procedure CMFontChanged(var Message: TMessage); message CM_FONTCHANGED;
+    procedure WMGetObject(var Message: TMessage); message WM_GETOBJECT;
   protected
+    procedure DestroyWnd; override;
     procedure CreateParams(var Params: TCreateParams); override;
     procedure Paint; override;
     procedure Resize; override;
@@ -421,6 +425,7 @@ type
 implementation
 
 uses
+  NimbusForms.Theming.Accessibility,
   System.Math,
   System.Generics.Defaults,
   System.IOUtils,
@@ -483,8 +488,20 @@ begin
   ThemeManager.RegisterAware(Self);
 end;
 
+procedure TCustomThemedHexEditor.WMGetObject(var Message: TMessage);
+begin
+  if not TNimbusAccessible.Answer(Self, ROLE_SYSTEM_DOCUMENT, FAccessible, Message) then inherited;
+end;
+
+procedure TCustomThemedHexEditor.DestroyWnd;
+begin
+  TNimbusAccessible.Release(FAccessible);
+  inherited DestroyWnd;
+end;
+
 destructor TCustomThemedHexEditor.Destroy;
 begin
+  TNimbusAccessible.Release(FAccessible);
   FreeAndNil(FFindDialog);
   FSearchProviders.Free;
   FTextEncoding.Free;

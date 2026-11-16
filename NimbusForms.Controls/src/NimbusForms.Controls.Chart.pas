@@ -132,6 +132,7 @@ type
     function KeepSelectionOnModelChange: Boolean; virtual;
     procedure CancelPendingInteraction;
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
@@ -295,7 +296,12 @@ type
 
 implementation
 
-uses Vcl.Imaging.pngimage, NimbusForms.Charts.Violin.Types;
+uses Winapi.oleacc, Vcl.Imaging.pngimage, NimbusForms.Charts.Violin.Types;
+
+function TCustomThemedChart.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_CHART;
+end;
 
 constructor TCustomThemedChart.Create(AOwner: TComponent);
 begin

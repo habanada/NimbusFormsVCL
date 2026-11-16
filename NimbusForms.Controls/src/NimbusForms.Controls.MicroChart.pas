@@ -25,6 +25,7 @@ type
     procedure SetValues(const Value: TMicroChartValues);
   protected
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -48,6 +49,14 @@ type
   TThemedMicroChart = class(TCustomThemedMicroChart);
 
 implementation
+
+uses
+  Winapi.oleacc;
+
+function TCustomThemedMicroChart.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_CHART;
+end;
 
 constructor TCustomThemedMicroChart.Create(AOwner: TComponent);
 begin

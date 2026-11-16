@@ -263,6 +263,7 @@
         <DCCReference Include="..\src\NimbusForms.Grid.VisualStrings.pas"/>
         <DCCReference Include="..\..\NimbusForms.Theming\src\NimbusForms.Theming.Manager.pas"/>
         <DCCReference Include="..\..\NimbusForms.Theming\src\NimbusForms.Theming.Palette.pas"/>
+        <DCCReference Include="..\..\NimbusForms.Theming\src\NimbusForms.Theming.Accessibility.pas"/>
         <DCCReference Include="..\..\NimbusForms.Theming\src\NimbusForms.Theming.PresetFactory.pas"/>
         <DCCReference Include="..\..\NimbusForms.Theming\src\NimbusForms.Theming.Presets.pas"/>
         <DCCReference Include="..\..\NimbusForms.Theming\src\NimbusForms.Theming.Serializer.pas"/>

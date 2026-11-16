@@ -26,6 +26,9 @@ type
     procedure SetCaption(const Value: string);
     procedure SetDetail(const Value: string);
   protected
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleName: string; override;
+    function GetAccessibleValue: string; override;
     procedure Paint; override;
     constructor CreateWidget(AOwner: TComponent; AKind: TDashboardWidgetKind);
   public
@@ -90,6 +93,25 @@ type
   end;
 
 implementation
+
+uses
+  Winapi.oleacc;
+
+function TCustomThemedDashboardWidget.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_STATICTEXT;
+end;
+
+function TCustomThemedDashboardWidget.GetAccessibleName: string;
+begin
+  Result := FCaption;
+  if Result = '' then Result := inherited GetAccessibleName;
+end;
+
+function TCustomThemedDashboardWidget.GetAccessibleValue: string;
+begin
+  Result := FDetail;
+end;
 
 constructor TCustomThemedDashboardWidget.CreateWidget(AOwner: TComponent; AKind: TDashboardWidgetKind);
 begin

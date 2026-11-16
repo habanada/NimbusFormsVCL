@@ -228,6 +228,7 @@ type
     procedure WMCaptureChanged(var Message: TMessage); message WM_CAPTURECHANGED;
   protected
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
     procedure CreateWnd; override;
     procedure Resize; override;
     procedure Loaded; override;
@@ -334,6 +335,7 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   Winapi.Windows,
   System.Math,
   System.StrUtils,
@@ -347,6 +349,11 @@ uses
   NimbusForms.Theming.Types,
   NimbusForms.Rendering.Types,
   NimbusForms.Controls.KeyboardEdit;
+
+function TCustomThemedPropertyGrid.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_TABLE;
+end;
 
 constructor TCustomThemedPropertyGrid.Create(AOwner: TComponent);
 begin

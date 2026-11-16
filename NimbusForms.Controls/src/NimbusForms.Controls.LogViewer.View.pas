@@ -72,6 +72,7 @@ type
     procedure WMGetDlgCode(var Message: TWMGetDlgCode); message WM_GETDLGCODE;
     procedure StateChanged;
   protected
+    function GetAccessibleRole: Integer; override;
     procedure SetParent(AParent: TWinControl); override;
     procedure CreateWnd; override;
     procedure Paint; override;
@@ -122,7 +123,7 @@ type
 
 implementation
 
-uses Winapi.Windows, System.Math, System.RegularExpressions, Vcl.Clipbrd,
+uses Winapi.oleacc, Winapi.Windows, System.Math, System.RegularExpressions, Vcl.Clipbrd,
   NimbusForms.Rendering.Types, NimbusForms.Rendering.IDEScrollBar,
   NimbusForms.Controls.LogViewer.Query;
 
@@ -130,6 +131,11 @@ const
   NimbusVirtualScrollMaximum = 1000000;
   NimbusMarkerScanLimit = 200000;
   NimbusSelectionCopyLimit = 16 * 1024 * 1024;
+
+function TCustomNimbusLogView.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_LIST;
+end;
 
 constructor TCustomNimbusLogView.Create(AOwner: TComponent);
 begin

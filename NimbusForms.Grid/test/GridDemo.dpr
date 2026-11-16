@@ -183,6 +183,7 @@ uses
   NimbusForms.Grid.VisualStrings in '..\src\NimbusForms.Grid.VisualStrings.pas',
   NimbusForms.Theming.Manager in '..\..\NimbusForms.Theming\src\NimbusForms.Theming.Manager.pas',
   NimbusForms.Theming.Palette in '..\..\NimbusForms.Theming\src\NimbusForms.Theming.Palette.pas',
+  NimbusForms.Theming.Accessibility in '..\..\NimbusForms.Theming\src\NimbusForms.Theming.Accessibility.pas',
   NimbusForms.Theming.PresetFactory in '..\..\NimbusForms.Theming\src\NimbusForms.Theming.PresetFactory.pas',
   NimbusForms.Theming.Presets in '..\..\NimbusForms.Theming\src\NimbusForms.Theming.Presets.pas',
   NimbusForms.Theming.Serializer in '..\..\NimbusForms.Theming\src\NimbusForms.Theming.Serializer.pas',

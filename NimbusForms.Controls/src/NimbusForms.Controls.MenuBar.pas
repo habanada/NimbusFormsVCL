@@ -280,6 +280,18 @@ type
     procedure StyleModeChanged; override;
     procedure DoEnter; override;
     procedure DoExit; override;
+    function AccessibleItems: TArray<TThemedMenuBarItem>;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleChildCount: Integer; override;
+    function GetAccessibleChildName(const AIndex: Integer): string; override;
+    function GetAccessibleChildValue(const AIndex: Integer): string; override;
+    function GetAccessibleChildRole(const AIndex: Integer): Integer; override;
+    function GetAccessibleChildState(const AIndex: Integer): Integer; override;
+    function GetAccessibleChildRect(const AIndex: Integer): TRect; override;
+    function GetAccessibleChildDefaultAction(const AIndex: Integer): string; override;
+    function DoAccessibleChildDefaultAction(const AIndex: Integer): Boolean; override;
+    function GetAccessibleFocusedChild: Integer; override;
+    procedure SelectAccessibleChild(const AIndex: Integer); override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
@@ -378,6 +390,8 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
+  System.SysUtils,
   System.Math,
   NimbusForms.Controls.TextBox,
   NimbusForms.Controls.ComboBox,
@@ -2436,6 +2450,153 @@ begin
     ShowOverflowMenu
   else if (LPressed <> nil) and (LPressed = LItem) then
     ExecuteItem(LPressed);
+end;
+
+function TCustomThemedMenuBar.AccessibleItems: TArray<TThemedMenuBarItem>;
+var
+  LCount: Integer;
+  LList: TArray<TThemedMenuBarItem>;
+  procedure Scan(const AItems: TThemedMenuBarItems);
+  var
+    I: Integer;
+  begin
+    for I := 0 to AItems.Count - 1 do
+      if AItems[I].Visible and not (AItems[I].Kind in [tmbikSpring, tmbikSeparator]) then
+      begin
+        SetLength(LList, LCount + 1);
+        LList[LCount] := AItems[I];
+        Inc(LCount);
+      end;
+  end;
+begin
+  LList := nil;
+  LCount := 0;
+  Scan(FLeftItems);
+  Scan(FCenterItems);
+  Scan(FRightItems);
+  Result := LList;
+end;
+
+function TCustomThemedMenuBar.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_MENUBAR;
+end;
+
+function TCustomThemedMenuBar.GetAccessibleChildCount: Integer;
+begin
+  Result := Length(AccessibleItems);
+end;
+
+function TCustomThemedMenuBar.GetAccessibleChildName(const AIndex: Integer): string;
+var
+  LItems: TArray<TThemedMenuBarItem>;
+begin
+  Result := '';
+  LItems := AccessibleItems;
+  if (AIndex < 0) or (AIndex >= Length(LItems)) then Exit;
+  Result := StringReplace(LItems[AIndex].Caption, '&', '', [rfReplaceAll]);
+  if Result = '' then Result := LItems[AIndex].Hint;
+end;
+
+function TCustomThemedMenuBar.GetAccessibleChildValue(const AIndex: Integer): string;
+var
+  LItems: TArray<TThemedMenuBarItem>;
+  LItem: TThemedMenuBarItem;
+begin
+  Result := '';
+  LItems := AccessibleItems;
+  if (AIndex < 0) or (AIndex >= Length(LItems)) then Exit;
+  LItem := LItems[AIndex];
+  if (LItem.Kind = tmbikComboBox) and (LItem.SelectedIndex >= 0) and (LItem.SelectedIndex < LItem.ComboItems.Count) then
+    Result := LItem.ComboItems[LItem.SelectedIndex];
+end;
+
+function TCustomThemedMenuBar.GetAccessibleChildRole(const AIndex: Integer): Integer;
+var
+  LItems: TArray<TThemedMenuBarItem>;
+begin
+  Result := ROLE_SYSTEM_MENUITEM;
+  LItems := AccessibleItems;
+  if (AIndex < 0) or (AIndex >= Length(LItems)) then Exit;
+  case LItems[AIndex].Kind of
+    tmbikButton, tmbikToggleButton: Result := ROLE_SYSTEM_PUSHBUTTON;
+    tmbikDropDown: Result := ROLE_SYSTEM_BUTTONMENU;
+    tmbikLabel: Result := ROLE_SYSTEM_STATICTEXT;
+    tmbikTextBox, tmbikSearchBox: Result := ROLE_SYSTEM_TEXT;
+    tmbikComboBox: Result := ROLE_SYSTEM_COMBOBOX;
+  end;
+end;
+
+function TCustomThemedMenuBar.GetAccessibleChildState(const AIndex: Integer): Integer;
+var
+  LItems: TArray<TThemedMenuBarItem>;
+  LItem: TThemedMenuBarItem;
+begin
+  Result := 0;
+  LItems := AccessibleItems;
+  if (AIndex < 0) or (AIndex >= Length(LItems)) then Exit;
+  LItem := LItems[AIndex];
+  if LItem.IsFocusable then Result := Result or STATE_SYSTEM_FOCUSABLE;
+  if not LItem.Enabled then Result := Result or STATE_SYSTEM_UNAVAILABLE;
+  if Focused and (LItem = FFocusedItem) then Result := Result or STATE_SYSTEM_FOCUSED;
+  if LItem = FHotItem then Result := Result or STATE_SYSTEM_HOTTRACKED;
+  if LItem.Checked then Result := Result or STATE_SYSTEM_CHECKED;
+  if LItem.HasDropDown then
+  begin
+    Result := Result or STATE_SYSTEM_HASPOPUP;
+    if LItem = FOpenItem then Result := Result or STATE_SYSTEM_EXPANDED else Result := Result or STATE_SYSTEM_COLLAPSED;
+  end;
+  if IsOverflowed(LItem) then Result := Result or STATE_SYSTEM_OFFSCREEN;
+end;
+
+function TCustomThemedMenuBar.GetAccessibleChildRect(const AIndex: Integer): TRect;
+var
+  LItems: TArray<TThemedMenuBarItem>;
+begin
+  Result := TRect.Empty;
+  LItems := AccessibleItems;
+  if (AIndex >= 0) and (AIndex < Length(LItems)) and not IsOverflowed(LItems[AIndex]) then Result := LItems[AIndex].Bounds;
+end;
+
+function TCustomThemedMenuBar.GetAccessibleChildDefaultAction(const AIndex: Integer): string;
+var
+  LItems: TArray<TThemedMenuBarItem>;
+begin
+  Result := '';
+  LItems := AccessibleItems;
+  if (AIndex < 0) or (AIndex >= Length(LItems)) or not LItems[AIndex].IsInteractive then Exit;
+  if LItems[AIndex].HasDropDown then Result := 'Open' else Result := 'Press';
+end;
+
+function TCustomThemedMenuBar.DoAccessibleChildDefaultAction(const AIndex: Integer): Boolean;
+var
+  LItems: TArray<TThemedMenuBarItem>;
+begin
+  Result := False;
+  LItems := AccessibleItems;
+  if (AIndex < 0) or (AIndex >= Length(LItems)) or not LItems[AIndex].Enabled or not LItems[AIndex].IsInteractive then Exit;
+  ExecuteItem(LItems[AIndex]);
+  Result := True;
+end;
+
+function TCustomThemedMenuBar.GetAccessibleFocusedChild: Integer;
+var
+  LItems: TArray<TThemedMenuBarItem>;
+  I: Integer;
+begin
+  Result := -1;
+  if FFocusedItem = nil then Exit;
+  LItems := AccessibleItems;
+  for I := 0 to High(LItems) do
+    if LItems[I] = FFocusedItem then Exit(I);
+end;
+
+procedure TCustomThemedMenuBar.SelectAccessibleChild(const AIndex: Integer);
+var
+  LItems: TArray<TThemedMenuBarItem>;
+begin
+  LItems := AccessibleItems;
+  if (AIndex >= 0) and (AIndex < Length(LItems)) and LItems[AIndex].IsFocusable then SetFocusedItem(LItems[AIndex]);
 end;
 
 procedure TCustomThemedMenuBar.RealignItems;

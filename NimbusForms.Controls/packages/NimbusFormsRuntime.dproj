@@ -1,4 +1,4 @@
-<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+﻿<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
     <PropertyGroup>
         <ProjectGuid>{50C5AF7D-CAD0-408D-8DD2-F44AC92DB315}</ProjectGuid>
         <MainSource>NimbusFormsRuntime.dpk</MainSource>
@@ -75,6 +75,17 @@
         <DCCReference Include="dbrtl.dcp"/>
         <DCCReference Include="vclwinx.dcp"/>
         <DCCReference Include="vclx.dcp"/>
+        <DCCReference Include="..\src\NimbusForms.Charts.Financial.Indicators.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Charts.Financial.Palette.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Charts.Financial.Business.Types.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Charts.Financial.Viewport.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Charts.Financial.Workspace.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Charts.Financial.Data.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Charts.Financial.Profiles.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Rendering.FinancialBusiness.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Controls.FinancialSettings.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Controls.FinancialBusinessChart.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Controls.ThemeManager.pas"/>
         <DCCReference Include="..\..\NimbusForms.Theming\src\NimbusForms.Theming.Types.pas"/>
         <DCCReference Include="..\..\NimbusForms.Theming\src\NimbusForms.Theming.Palette.pas"/>
         <DCCReference Include="..\..\NimbusForms.Theming\src\NimbusForms.Theming.Strings.pas"/>
@@ -85,6 +96,7 @@
         <DCCReference Include="..\..\NimbusForms.Theming\src\NimbusForms.Theming.Presets.pas"/>
         <DCCReference Include="..\..\NimbusForms.Theming\src\NimbusForms.Theming.Manager.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.Types.pas"/>
+        <DCCReference Include="..\..\NimbusForms.Theming\src\NimbusForms.Theming.Accessibility.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.Base.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.LogViewer.Types.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.LogViewer.Encoding.pas"/>
@@ -265,6 +277,7 @@
         <DCCReference Include="..\src\NimbusForms.Rendering.GridCells.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.GridEditors.pas"/>
         <DCCReference Include="..\src\NimbusForms.Charts.Types.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Charts.Functions.pas"/>
         <DCCReference Include="..\src\NimbusForms.Rendering.Charts.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.Chart.pas"/>
         <DCCReference Include="..\src\NimbusForms.Charts.Sparkline.Types.pas"/>
@@ -338,6 +351,7 @@
         <DCCReference Include="..\src\NimbusForms.Controls.CodeEditor.Semantics.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.CodeEditor.Breakpoints.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.CodeEditor.Services.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Controls.CodeEditor.Structure.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.CodeEditor.SymbolPatterns.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.CodeEditor.Analysis.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.CodeEditor.Layout.pas"/>
@@ -469,6 +483,15 @@
         <DCCReference Include="..\..\NativePattern\src\NativePattern.Avx2.pas"/>
         <DCCReference Include="..\..\NativePattern\src\NativePattern.AhoCorasick.pas"/>
         <DCCReference Include="..\..\NativePattern\src\NativePattern.CommentzWalter.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Controls.MiniCharts.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Controls.LogViewer.Structured.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Controls.LogViewer.Links.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Controls.LogViewer.Parsers.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Controls.LogViewer.Bookmarks.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Controls.LogViewer.Export.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Controls.LogViewer.IndexedFile.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Controls.LogViewer.Query.pas"/>
+        <DCCReference Include="..\src\NimbusForms.Rendering.LogViewer.Source.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>

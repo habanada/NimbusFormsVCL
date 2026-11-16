@@ -13,6 +13,7 @@ uses
   Vcl.Graphics,
   NimbusForms.Theming.Types in '..\NimbusForms.Theming\src\NimbusForms.Theming.Types.pas',
   NimbusForms.Theming.Palette in '..\NimbusForms.Theming\src\NimbusForms.Theming.Palette.pas',
+  NimbusForms.Theming.Accessibility in '..\NimbusForms.Theming\src\NimbusForms.Theming.Accessibility.pas',
   NimbusForms.Theming.Strings in '..\NimbusForms.Theming\src\NimbusForms.Theming.Strings.pas',
   NimbusForms.Theming.WinVersion in '..\NimbusForms.Theming\src\NimbusForms.Theming.WinVersion.pas',
   NimbusForms.Theming.Win32 in '..\NimbusForms.Theming\src\NimbusForms.Theming.Win32.pas',

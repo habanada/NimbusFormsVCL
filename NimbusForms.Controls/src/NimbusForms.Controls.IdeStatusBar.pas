@@ -153,6 +153,17 @@ type
   protected
     procedure Paint; override;
     procedure Resize; override;
+    function AccessibleItems: TArray<TThemedIdeStatusBarItem>;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleChildCount: Integer; override;
+    function GetAccessibleChildName(const AIndex: Integer): string; override;
+    function GetAccessibleChildValue(const AIndex: Integer): string; override;
+    function GetAccessibleChildRole(const AIndex: Integer): Integer; override;
+    function GetAccessibleChildState(const AIndex: Integer): Integer; override;
+    function GetAccessibleChildRect(const AIndex: Integer): TRect; override;
+    function GetAccessibleChildDefaultAction(const AIndex: Integer): string; override;
+    function DoAccessibleChildDefaultAction(const AIndex: Integer): Boolean; override;
+    function GetAccessibleFocusedChild: Integer; override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
@@ -203,7 +214,7 @@ type
 implementation
 
 uses
-  System.SysUtils, System.Math, NimbusForms.Rendering.Types, NimbusForms.Rendering.IdeStatusBar;
+  Winapi.oleacc, System.SysUtils, System.Math, NimbusForms.Rendering.Types, NimbusForms.Rendering.IdeStatusBar;
 
 constructor TThemedIdeStatusBarItems.Create(AOwner: TCustomThemedIdeStatusBar);
 begin
@@ -544,6 +555,151 @@ begin
     if (W > 0) and (X + W <= Available) then A.FBounds := Rect(X, Y, X + W, Y + ScaleValue(FItemHeight));
     Inc(X, W);
   end;
+end;
+
+function TCustomThemedIdeStatusBar.AccessibleItems: TArray<TThemedIdeStatusBarItem>;
+var
+  LCount: Integer;
+  LList: TArray<TThemedIdeStatusBarItem>;
+  procedure Scan(const AItems: TThemedIdeStatusBarItems);
+  var
+    I: Integer;
+  begin
+    for I := 0 to AItems.Count - 1 do
+      if AItems[I].Visible and not (AItems[I].Kind in [sikSpring, sikSeparator]) and not IsRectEmpty(AItems[I].Bounds) then
+      begin
+        SetLength(LList, LCount + 1);
+        LList[LCount] := AItems[I];
+        Inc(LCount);
+      end;
+  end;
+begin
+  LList := nil;
+  LCount := 0;
+  Scan(FLeftItems);
+  Scan(FCenterItems);
+  Scan(FRightItems);
+  Result := LList;
+end;
+
+function TCustomThemedIdeStatusBar.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_STATUSBAR;
+end;
+
+function TCustomThemedIdeStatusBar.GetAccessibleChildCount: Integer;
+begin
+  Result := Length(AccessibleItems);
+end;
+
+function TCustomThemedIdeStatusBar.GetAccessibleChildName(const AIndex: Integer): string;
+var
+  LItems: TArray<TThemedIdeStatusBarItem>;
+begin
+  Result := '';
+  LItems := AccessibleItems;
+  if (AIndex < 0) or (AIndex >= Length(LItems)) then Exit;
+  Result := LItems[AIndex].Text;
+  if Result = '' then Result := LItems[AIndex].Hint;
+  if Result = '' then Result := LItems[AIndex].Name;
+end;
+
+function TCustomThemedIdeStatusBar.GetAccessibleChildValue(const AIndex: Integer): string;
+var
+  LItems: TArray<TThemedIdeStatusBarItem>;
+  LItem: TThemedIdeStatusBarItem;
+begin
+  Result := '';
+  LItems := AccessibleItems;
+  if (AIndex < 0) or (AIndex >= Length(LItems)) then Exit;
+  LItem := LItems[AIndex];
+  case LItem.Kind of
+    sikProgress:
+      if LItem.ProgressMaximum > LItem.ProgressMinimum then
+        Result := IntToStr(Round((LItem.ProgressValue - LItem.ProgressMinimum) * 100 / (LItem.ProgressMaximum - LItem.ProgressMinimum))) + '%'
+      else Result := IntToStr(LItem.ProgressValue);
+    sikDropDown:
+      if (LItem.SelectedIndex >= 0) and (LItem.SelectedIndex < LItem.DropDownItems.Count) then Result := LItem.DropDownItems[LItem.SelectedIndex];
+  end;
+end;
+
+function TCustomThemedIdeStatusBar.GetAccessibleChildRole(const AIndex: Integer): Integer;
+var
+  LItems: TArray<TThemedIdeStatusBarItem>;
+begin
+  Result := ROLE_SYSTEM_STATICTEXT;
+  LItems := AccessibleItems;
+  if (AIndex < 0) or (AIndex >= Length(LItems)) then Exit;
+  case LItems[AIndex].Kind of
+    sikButton, sikToggleButton: Result := ROLE_SYSTEM_PUSHBUTTON;
+    sikCheckBox: Result := ROLE_SYSTEM_CHECKBUTTON;
+    sikDropDown: Result := ROLE_SYSTEM_BUTTONMENU;
+    sikProgress: Result := ROLE_SYSTEM_PROGRESSBAR;
+    sikCustom: Result := ROLE_SYSTEM_CLIENT;
+  end;
+end;
+
+function TCustomThemedIdeStatusBar.GetAccessibleChildState(const AIndex: Integer): Integer;
+var
+  LItems: TArray<TThemedIdeStatusBarItem>;
+  LItem: TThemedIdeStatusBarItem;
+begin
+  Result := 0;
+  LItems := AccessibleItems;
+  if (AIndex < 0) or (AIndex >= Length(LItems)) then Exit;
+  LItem := LItems[AIndex];
+  if LItem.Kind in [sikButton, sikToggleButton, sikCheckBox, sikDropDown, sikCustom] then Result := Result or STATE_SYSTEM_FOCUSABLE;
+  if not LItem.Enabled then Result := Result or STATE_SYSTEM_UNAVAILABLE;
+  if Focused and (LItem = FFocusedItem) then Result := Result or STATE_SYSTEM_FOCUSED;
+  if LItem = FHoverItem then Result := Result or STATE_SYSTEM_HOTTRACKED;
+  if LItem.Checked then Result := Result or STATE_SYSTEM_CHECKED;
+  if LItem.Kind = sikDropDown then Result := Result or STATE_SYSTEM_HASPOPUP;
+end;
+
+function TCustomThemedIdeStatusBar.GetAccessibleChildRect(const AIndex: Integer): TRect;
+var
+  LItems: TArray<TThemedIdeStatusBarItem>;
+begin
+  Result := TRect.Empty;
+  LItems := AccessibleItems;
+  if (AIndex >= 0) and (AIndex < Length(LItems)) then Result := LItems[AIndex].Bounds;
+end;
+
+function TCustomThemedIdeStatusBar.GetAccessibleChildDefaultAction(const AIndex: Integer): string;
+var
+  LItems: TArray<TThemedIdeStatusBarItem>;
+begin
+  Result := '';
+  LItems := AccessibleItems;
+  if (AIndex < 0) or (AIndex >= Length(LItems)) then Exit;
+  case LItems[AIndex].Kind of
+    sikButton, sikCustom: Result := 'Press';
+    sikToggleButton, sikCheckBox: Result := 'Toggle';
+    sikDropDown: Result := 'Open';
+  end;
+end;
+
+function TCustomThemedIdeStatusBar.DoAccessibleChildDefaultAction(const AIndex: Integer): Boolean;
+var
+  LItems: TArray<TThemedIdeStatusBarItem>;
+begin
+  Result := False;
+  LItems := AccessibleItems;
+  if (AIndex < 0) or (AIndex >= Length(LItems)) or not (LItems[AIndex].Kind in [sikButton, sikToggleButton, sikCheckBox, sikDropDown, sikCustom]) then Exit;
+  ExecuteItem(LItems[AIndex]);
+  Result := True;
+end;
+
+function TCustomThemedIdeStatusBar.GetAccessibleFocusedChild: Integer;
+var
+  LItems: TArray<TThemedIdeStatusBarItem>;
+  I: Integer;
+begin
+  Result := -1;
+  if FFocusedItem = nil then Exit;
+  LItems := AccessibleItems;
+  for I := 0 to High(LItems) do
+    if LItems[I] = FFocusedItem then Exit(I);
 end;
 
 function TCustomThemedIdeStatusBar.HitItem(const APoint: TPoint): TThemedIdeStatusBarItem;
