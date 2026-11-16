@@ -73,7 +73,6 @@ type
 implementation
 
 uses
-  Winapi.Windows,
   System.SysUtils,
   NimbusForms.Theming.Manager,
   NimbusForms.Rendering.Types;
@@ -173,7 +172,7 @@ end;
 
 procedure TCustomNimbusControl.WMGetObject(var Message: TMessage);
 begin
-  if (Integer(Message.LParam) = OBJID_CLIENT) and not (csDesigning in ComponentState) and HandleAllocated then
+  if (DWORD(Message.LParam) = DWORD(OBJID_CLIENT)) and not (csDesigning in ComponentState) and HandleAllocated then
   begin
     if FAccessible = nil then FAccessible := TNimbusAccessible.Obtain(Handle, Self);
     if FAccessible <> nil then
