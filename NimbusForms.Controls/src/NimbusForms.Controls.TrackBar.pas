@@ -158,6 +158,7 @@ end;
 
 procedure TCustomThemedTrackBar.DoValueChanged;
 begin
+  NotifyAccessibleEvent(EVENT_OBJECT_VALUECHANGE);
   if Assigned(FOnValueChanged) then
     FOnValueChanged(Self);
 end;

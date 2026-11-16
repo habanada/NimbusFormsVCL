@@ -103,6 +103,9 @@ type
   protected
     procedure StyleModeChanged; override;
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleValue: string; override;
+    function GetAccessibleState: Integer; override;
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure CMMouseEnter(var Message: TMessage); message CM_MOUSEENTER;
     procedure CMMouseLeave(var Message: TMessage); message CM_MOUSELEAVE;
@@ -284,6 +287,8 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
+  System.SysUtils,
   System.Math,
   System.DateUtils,
   NimbusForms.Theming.Types,
@@ -368,6 +373,23 @@ begin
   except
     on E: EConvertError do if AYears < 0 then Result := EncodeDate(1, 1, 1) else Result := EncodeDate(9999, 12, 31);
   end;
+end;
+
+function TCustomThemedDatePicker.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_COMBOBOX;
+end;
+
+function TCustomThemedDatePicker.GetAccessibleValue: string;
+begin
+  Result := DateToStr(FValue);
+end;
+
+function TCustomThemedDatePicker.GetAccessibleState: Integer;
+begin
+  Result := inherited GetAccessibleState;
+  Result := Result or STATE_SYSTEM_HASPOPUP;
+  if FDroppedDown then Result := Result or STATE_SYSTEM_EXPANDED else Result := Result or STATE_SYSTEM_COLLAPSED;
 end;
 
 constructor TCustomThemedDatePicker.Create(AOwner: TComponent);

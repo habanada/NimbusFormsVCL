@@ -78,6 +78,9 @@ type
     function CanAutoSize(var NewWidth, NewHeight: Integer): Boolean; override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleDefaultAction: string; override;
+    function DoAccessibleDefaultAction: Boolean; override;
     procedure Click; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
@@ -160,8 +163,25 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   System.Math,
   NimbusForms.Rendering.Types;
+
+function TCustomThemedSplitButton.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_SPLITBUTTON;
+end;
+
+function TCustomThemedSplitButton.GetAccessibleDefaultAction: string;
+begin
+  Result := 'Press';
+end;
+
+function TCustomThemedSplitButton.DoAccessibleDefaultAction: Boolean;
+begin
+  Result := Enabled;
+  if Result then Click;
+end;
 
 constructor TCustomThemedSplitButton.Create(AOwner: TComponent);
 begin

@@ -71,6 +71,7 @@ type
 implementation
 
 uses
+  Winapi.Windows,
   Winapi.oleacc,
   System.SysUtils,
   NimbusForms.Rendering.ProgressBar;
@@ -158,6 +159,7 @@ end;
 
 procedure TCustomThemedProgressBar.DoChange;
 begin
+  NotifyAccessibleEvent(EVENT_OBJECT_VALUECHANGE);
   if Assigned(FOnChange) then
     FOnChange(Self);
 end;

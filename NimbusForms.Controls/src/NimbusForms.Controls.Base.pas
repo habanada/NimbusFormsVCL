@@ -11,9 +11,11 @@ unit NimbusForms.Controls.Base;
 interface
 
 uses
+  Winapi.Windows,
   Winapi.Messages,
   Winapi.oleacc,
   System.Classes,
+  System.Types,
   Vcl.Controls,
   NimbusForms.Theming.Palette,
   NimbusForms.Controls.Types,
@@ -39,6 +41,18 @@ type
     function GetAccessibleState: Integer; virtual;
     function GetAccessibleDefaultAction: string; virtual;
     function DoAccessibleDefaultAction: Boolean; virtual;
+    function GetAccessibleChildCount: Integer; virtual;
+    function GetAccessibleChildName(const AIndex: Integer): string; virtual;
+    function GetAccessibleChildValue(const AIndex: Integer): string; virtual;
+    function GetAccessibleChildRole(const AIndex: Integer): Integer; virtual;
+    function GetAccessibleChildState(const AIndex: Integer): Integer; virtual;
+    function GetAccessibleChildRect(const AIndex: Integer): TRect; virtual;
+    function GetAccessibleChildDefaultAction(const AIndex: Integer): string; virtual;
+    function DoAccessibleChildDefaultAction(const AIndex: Integer): Boolean; virtual;
+    function GetAccessibleChildAt(const APoint: TPoint): Integer; virtual;
+    function GetAccessibleFocusedChild: Integer; virtual;
+    procedure SelectAccessibleChild(const AIndex: Integer); virtual;
+    procedure NotifyAccessibleEvent(const AEvent: DWORD; const AChildIndex: Integer = -1);
     procedure DestroyWnd; override;
     procedure Loaded; override;
     procedure CMEnabledChanged(var Message: TMessage); message CM_ENABLEDCHANGED;
@@ -201,6 +215,70 @@ end;
 function TCustomNimbusControl.DoAccessibleDefaultAction: Boolean;
 begin
   Result := False;
+end;
+
+function TCustomNimbusControl.GetAccessibleChildCount: Integer;
+begin
+  Result := 0;
+end;
+
+function TCustomNimbusControl.GetAccessibleChildName(const AIndex: Integer): string;
+begin
+  Result := '';
+end;
+
+function TCustomNimbusControl.GetAccessibleChildValue(const AIndex: Integer): string;
+begin
+  Result := '';
+end;
+
+function TCustomNimbusControl.GetAccessibleChildRole(const AIndex: Integer): Integer;
+begin
+  Result := ROLE_SYSTEM_LISTITEM;
+end;
+
+function TCustomNimbusControl.GetAccessibleChildState(const AIndex: Integer): Integer;
+begin
+  Result := STATE_SYSTEM_SELECTABLE or STATE_SYSTEM_FOCUSABLE;
+end;
+
+function TCustomNimbusControl.GetAccessibleChildRect(const AIndex: Integer): TRect;
+begin
+  Result := TRect.Empty;
+end;
+
+function TCustomNimbusControl.GetAccessibleChildDefaultAction(const AIndex: Integer): string;
+begin
+  Result := '';
+end;
+
+function TCustomNimbusControl.DoAccessibleChildDefaultAction(const AIndex: Integer): Boolean;
+begin
+  Result := False;
+end;
+
+function TCustomNimbusControl.GetAccessibleChildAt(const APoint: TPoint): Integer;
+var
+  I: Integer;
+begin
+  Result := -1;
+  for I := 0 to GetAccessibleChildCount - 1 do
+    if GetAccessibleChildRect(I).Contains(APoint) then Exit(I);
+end;
+
+function TCustomNimbusControl.GetAccessibleFocusedChild: Integer;
+begin
+  Result := -1;
+end;
+
+procedure TCustomNimbusControl.SelectAccessibleChild(const AIndex: Integer);
+begin
+end;
+
+procedure TCustomNimbusControl.NotifyAccessibleEvent(const AEvent: DWORD; const AChildIndex: Integer);
+begin
+  if HandleAllocated and not (csDesigning in ComponentState) then
+    NotifyWinEvent(AEvent, Handle, OBJID_CLIENT, AChildIndex + 1);
 end;
 
 procedure TCustomNimbusControl.WMEraseBkgnd(var Message: TWMEraseBkgnd);

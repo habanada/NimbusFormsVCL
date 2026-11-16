@@ -25,6 +25,7 @@ type
     procedure SetThickness(const AValue: Integer);
   protected
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
     property Orientation: TThemedSeparatorOrientation read FOrientation write SetOrientation default tsoHorizontal;
     property Thickness: Integer read FThickness write SetThickness default 1;
   public
@@ -54,7 +55,13 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   NimbusForms.Rendering.Separator;
+
+function TCustomThemedSeparator.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_SEPARATOR;
+end;
 
 constructor TCustomThemedSeparator.Create(AOwner: TComponent);
 begin

@@ -78,6 +78,8 @@ type
     procedure StyleModeChanged; override;
     procedure SetParent(AParent: TWinControl); override;
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleValue: string; override;
     procedure Resize; override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
@@ -141,6 +143,7 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   System.UITypes,
   System.SysUtils,
   System.Math,
@@ -149,6 +152,16 @@ uses
   NimbusForms.Theming.Types,
   NimbusForms.Rendering.Types,
   NimbusForms.Controls.KeyboardEdit;
+
+function TCustomThemedNumericUpDown.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_SPINBUTTON;
+end;
+
+function TCustomThemedNumericUpDown.GetAccessibleValue: string;
+begin
+  Result := FloatToStr(FValue);
+end;
 
 constructor TCustomThemedNumericUpDown.Create(AOwner: TComponent);
 begin

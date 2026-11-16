@@ -76,6 +76,8 @@ type
     function CanAutoSize(var NewWidth, NewHeight: Integer): Boolean; override;
     procedure Loaded; override;
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleName: string; override;
     procedure Resize; override;
     procedure CMFontChanged(var Message: TMessage); message CM_FONTCHANGED;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
@@ -158,7 +160,19 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   Winapi.Windows, System.SysUtils, NimbusForms.Rendering.Types;
+
+function TCustomThemedBadgeLabel.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_STATICTEXT;
+end;
+
+function TCustomThemedBadgeLabel.GetAccessibleName: string;
+begin
+  Result := FText;
+  if Result = '' then Result := inherited GetAccessibleName;
+end;
 
 constructor TCustomThemedBadgeLabel.Create(AOwner: TComponent);
 begin

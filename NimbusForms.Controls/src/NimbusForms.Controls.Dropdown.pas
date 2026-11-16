@@ -175,6 +175,9 @@ type
     procedure SetParent(AParent: TWinControl); override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleValue: string; override;
+    function GetAccessibleState: Integer; override;
     procedure Resize; override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
@@ -296,6 +299,7 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   System.Math,
   System.StrUtils,
   Vcl.Forms,
@@ -333,6 +337,23 @@ procedure TThemedDropdownDataLink.DataSetChanged;
 begin
   inherited;
   if FOwner <> nil then FOwner.DataSourceChanged;
+end;
+
+function TCustomThemedDropdown.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_COMBOBOX;
+end;
+
+function TCustomThemedDropdown.GetAccessibleValue: string;
+begin
+  Result := Text;
+end;
+
+function TCustomThemedDropdown.GetAccessibleState: Integer;
+begin
+  Result := inherited GetAccessibleState;
+  Result := Result or STATE_SYSTEM_HASPOPUP;
+  if FDroppedDown then Result := Result or STATE_SYSTEM_EXPANDED else Result := Result or STATE_SYSTEM_COLLAPSED;
 end;
 
 constructor TCustomThemedDropdown.Create(AOwner: TComponent);

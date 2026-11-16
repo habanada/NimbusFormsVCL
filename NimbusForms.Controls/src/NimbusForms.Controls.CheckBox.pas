@@ -210,6 +210,7 @@ end;
 
 procedure TCustomThemedCheckBox.DoCheckedChanged;
 begin
+  NotifyAccessibleEvent(EVENT_OBJECT_STATECHANGE);
   if Assigned(FOnCheckedChanged) then
     FOnCheckedChanged(Self);
 end;

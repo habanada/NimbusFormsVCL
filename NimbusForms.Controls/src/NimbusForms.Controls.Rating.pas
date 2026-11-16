@@ -106,6 +106,8 @@ type
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleValue: string; override;
     property Maximum: Integer read FMaximum write SetMaximum default 5;
     property Value: Integer read GetValue write SetValue stored False;
     property RatingValue: Double read FRatingValue write SetRatingValue stored IsRatingValueStored;
@@ -199,6 +201,7 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   System.SysUtils,
   System.Math,
   NimbusForms.Rendering.Types,
@@ -209,6 +212,16 @@ const
   RatingDefaultHeight = 24;
   RatingTextSpacing = 8;
   RatingEpsilon = 0.0001;
+
+function TCustomThemedRatingControl.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_SLIDER;
+end;
+
+function TCustomThemedRatingControl.GetAccessibleValue: string;
+begin
+  Result := IntToStr(Value) + ' / ' + IntToStr(FMaximum);
+end;
 
 constructor TCustomThemedRatingControl.Create(AOwner: TComponent);
 begin

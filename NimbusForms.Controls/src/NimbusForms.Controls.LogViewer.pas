@@ -145,6 +145,7 @@ type
     procedure CreateWnd; override;
     procedure DestroyWnd; override;
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
     procedure StyleModeChanged; override;
     procedure CMEnabledChanged(var Message: TMessage); message CM_ENABLEDCHANGED;
   public
@@ -267,10 +268,15 @@ type
 
 implementation
 
-uses Winapi.Windows, Winapi.ShellAPI, System.Actions, System.Math, System.Types, Vcl.StdCtrls,
+uses Winapi.oleacc, Winapi.Windows, Winapi.ShellAPI, System.Actions, System.Math, System.Types, Vcl.StdCtrls,
   System.RegularExpressions, System.IOUtils, System.DateUtils, System.Generics.Defaults,
   NimbusForms.Rendering.Types, NimbusForms.Controls.LogViewer.Encoding,
   NimbusForms.Controls.LogViewer.Structured, NimbusForms.Controls.LogViewer.Query;
+
+function TCustomThemedLogViewer.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_LIST;
+end;
 
 constructor TCustomThemedLogViewer.Create(AOwner: TComponent);
 begin

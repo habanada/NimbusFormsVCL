@@ -24,6 +24,7 @@ type
     procedure SetCornerRadius(const AValue: Integer);
   protected
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
     property ShowBorder: Boolean read FShowBorder write SetShowBorder default True;
     property CornerRadius: Integer read FCornerRadius write SetCornerRadius default 0;
   public
@@ -63,7 +64,13 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   NimbusForms.Rendering.Panel;
+
+function TCustomThemedPanel.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_PANE;
+end;
 
 constructor TCustomThemedPanel.Create(AOwner: TComponent);
 begin
