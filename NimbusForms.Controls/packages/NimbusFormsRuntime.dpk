@@ -445,6 +445,15 @@ contains
   NativePattern.TwoWay in '..\..\NativePattern\src\NativePattern.TwoWay.pas',
   NativePattern.Avx2 in '..\..\NativePattern\src\NativePattern.Avx2.pas',
   NativePattern.AhoCorasick in '..\..\NativePattern\src\NativePattern.AhoCorasick.pas',
-  NativePattern.CommentzWalter in '..\..\NativePattern\src\NativePattern.CommentzWalter.pas';
+  NativePattern.CommentzWalter in '..\..\NativePattern\src\NativePattern.CommentzWalter.pas',
+  NimbusForms.Controls.MiniCharts in '..\src\NimbusForms.Controls.MiniCharts.pas',
+  NimbusForms.Controls.LogViewer.Structured in '..\src\NimbusForms.Controls.LogViewer.Structured.pas',
+  NimbusForms.Controls.LogViewer.Links in '..\src\NimbusForms.Controls.LogViewer.Links.pas',
+  NimbusForms.Controls.LogViewer.Parsers in '..\src\NimbusForms.Controls.LogViewer.Parsers.pas',
+  NimbusForms.Controls.LogViewer.Bookmarks in '..\src\NimbusForms.Controls.LogViewer.Bookmarks.pas',
+  NimbusForms.Controls.LogViewer.Export in '..\src\NimbusForms.Controls.LogViewer.Export.pas',
+  NimbusForms.Controls.LogViewer.IndexedFile in '..\src\NimbusForms.Controls.LogViewer.IndexedFile.pas',
+  NimbusForms.Controls.LogViewer.Query in '..\src\NimbusForms.Controls.LogViewer.Query.pas',
+  NimbusForms.Rendering.LogViewer.Source in '..\src\NimbusForms.Rendering.LogViewer.Source.pas';
 
 end.

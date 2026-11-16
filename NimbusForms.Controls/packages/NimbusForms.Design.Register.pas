@@ -14,7 +14,7 @@ procedure Register;
 
 implementation
 
-uses System.Classes, System.Rtti, DesignIntf, DesignEditors, ColnEdit,
+uses System.Classes, System.TypInfo, System.Rtti, DesignIntf, DesignEditors, ColnEdit,
   NimbusForms.Controls.ThemeManager, NimbusForms.Theming.Presets,
   NimbusForms.Controls.LogViewer,
   NimbusForms.Controls.NotificationBar,
