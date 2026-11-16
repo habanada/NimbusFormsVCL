@@ -116,6 +116,7 @@ type
     procedure CMEnabledChanged(var Message: TMessage); message CM_ENABLEDCHANGED;
     procedure WMCaptureChanged(var Message: TMessage); message WM_CAPTURECHANGED;
   protected
+    function GetAccessibleRole: Integer; override;
     function CanAutoSize(var NewWidth, NewHeight: Integer): Boolean; override;
     procedure Loaded; override;
     procedure AlignControls(AControl: TControl; var Rect: TRect); override;
@@ -206,6 +207,7 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   System.Math,
   Vcl.Graphics,
   Vcl.ImgList,
@@ -277,6 +279,11 @@ end;
 
 procedure TThemedToolBarSpacer.Paint;
 begin
+end;
+
+function TCustomThemedToolBar.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_TOOLBAR;
 end;
 
 constructor TCustomThemedToolBar.Create(AOwner: TComponent);

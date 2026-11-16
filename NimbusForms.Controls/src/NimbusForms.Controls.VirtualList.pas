@@ -2471,9 +2471,7 @@ begin
     for I := 0 to FColumns.Count - 1 do
     begin
       LText := ResolveCellText(AIndex, FColumns[I], LItem);
-      if LText = '' then Continue;
-      if Result <> '' then Result := Result + ', ';
-      Result := Result + LText;
+      if LText <> '' then Exit(LText);
     end;
     Exit;
   end;
@@ -2484,9 +2482,30 @@ end;
 function TCustomThemedVirtualList.GetAccessibleChildValue(const AIndex: Integer): string;
 var
   LItem: TThemedVirtualListItemData;
+  I: Integer;
+  LText: string;
+  LFirst: Boolean;
 begin
   Result := '';
-  if FShowDetails and TryGetItemData(AIndex, LItem) then Result := LItem.DetailText;
+  if not TryGetItemData(AIndex, LItem) then Exit;
+  if IsTableMode then
+  begin
+    LFirst := True;
+    for I := 0 to FColumns.Count - 1 do
+    begin
+      LText := ResolveCellText(AIndex, FColumns[I], LItem);
+      if LText = '' then Continue;
+      if LFirst then
+      begin
+        LFirst := False;
+        Continue;
+      end;
+      if Result <> '' then Result := Result + ', ';
+      Result := Result + LText;
+    end;
+    Exit;
+  end;
+  if FShowDetails then Result := LItem.DetailText;
 end;
 
 function TCustomThemedVirtualList.GetAccessibleChildRole(const AIndex: Integer): Integer;

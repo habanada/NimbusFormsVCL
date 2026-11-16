@@ -63,6 +63,8 @@ type
     procedure WMCaptureChanged(var Message: TMessage); message WM_CAPTURECHANGED;
     procedure CMMouseLeave(var Message: TMessage); message CM_MOUSELEAVE;
   protected
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleValue: string; override;
     procedure StyleModeChanged; override;
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
@@ -131,9 +133,20 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   System.SysUtils,
   System.Math,
   NimbusForms.Controls.Strings;
+
+function TCustomThemedRangeTrackBar.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_SLIDER;
+end;
+
+function TCustomThemedRangeTrackBar.GetAccessibleValue: string;
+begin
+  Result := IntToStr(FStartValue) + ' - ' + IntToStr(FEndValue);
+end;
 
 constructor TCustomThemedRangeTrackBar.Create(AOwner: TComponent);
 begin

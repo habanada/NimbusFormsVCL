@@ -77,6 +77,7 @@ type
     procedure CMEnabledChanged(var Message: TMessage); message CM_ENABLEDCHANGED;
     procedure CMMouseLeave(var Message: TMessage); message CM_MOUSELEAVE;
   protected
+    function GetAccessibleRole: Integer; override;
     function GetChildOwner: TComponent; override;
     procedure GetChildren(Proc: TGetChildProc; Root: TComponent); override;
     procedure ReadState(Reader: TReader); override;
@@ -154,6 +155,7 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   System.Math, System.SysUtils, NimbusForms.Theming.Types, NimbusForms.Rendering.Types;
 
 resourcestring
@@ -161,6 +163,11 @@ resourcestring
   SSplitExpandFirst = 'Expand first panel';
   SSplitCollapseSecond = 'Collapse second panel';
   SSplitExpandSecond = 'Expand second panel';
+
+function TCustomThemedSplitContainer.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_PANE;
+end;
 
 constructor TCustomThemedSplitContainer.Create(AOwner: TComponent);
 begin

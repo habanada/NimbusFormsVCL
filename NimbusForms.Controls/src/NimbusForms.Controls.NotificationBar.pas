@@ -54,6 +54,7 @@ type
     procedure WMCaptureChanged(var Message: TMessage); message WM_CAPTURECHANGED;
     procedure WMCancelMode(var Message: TMessage); message WM_CANCELMODE;
   protected
+    function GetAccessibleRole: Integer; override;
     procedure Paint; override;
     procedure Resize; override;
     procedure CreateWnd; override;
@@ -130,7 +131,12 @@ type
 
 implementation
 
-uses Winapi.Windows, System.Math, Vcl.ActnList, Vcl.StdCtrls, NimbusForms.Rendering.Types;
+uses Winapi.oleacc, Winapi.Windows, System.Math, Vcl.ActnList, Vcl.StdCtrls, NimbusForms.Rendering.Types;
+
+function TCustomThemedIdeNotificationBar.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_ALERT;
+end;
 
 constructor TCustomThemedIdeNotificationBar.Create(AOwner: TComponent);
 begin
