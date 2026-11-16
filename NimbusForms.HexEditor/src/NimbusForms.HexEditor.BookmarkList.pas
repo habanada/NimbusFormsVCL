@@ -5,6 +5,7 @@ interface
 uses
   Winapi.Windows,
   Winapi.Messages,
+  Winapi.oleacc,
   System.Classes,
   System.SysUtils,
   System.Types,
@@ -32,6 +33,8 @@ type
 
   TCustomThemedHexBookmarkList = class(TCustomControl, IThemeAware)
   private
+    FAccessible: IAccessible;
+    procedure WMGetObject(var Message: TMessage); message WM_GETOBJECT;
     FTheme: THexTheme;
     FRenderSurface: IHexRenderSurface;
     FItems: TList<TBookmarkRow>;
@@ -57,6 +60,7 @@ type
     procedure CMMouseLeave(var Message: TMessage); message CM_MOUSELEAVE;
     procedure WMEraseBkgnd(var Message: TWMEraseBkgnd); message WM_ERASEBKGND;
   protected
+    procedure DestroyWnd; override;
     procedure Paint; override;
     procedure Resize; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
@@ -96,6 +100,7 @@ type
 implementation
 
 uses
+  NimbusForms.Theming.Accessibility,
   System.Math,
   NimbusForms.Theming.Manager;
 
@@ -124,8 +129,20 @@ begin
   ThemeManager.RegisterAware(Self);
 end;
 
+procedure TCustomThemedHexBookmarkList.WMGetObject(var Message: TMessage);
+begin
+  if not TNimbusAccessible.Answer(Self, ROLE_SYSTEM_LIST, FAccessible, Message) then inherited;
+end;
+
+procedure TCustomThemedHexBookmarkList.DestroyWnd;
+begin
+  TNimbusAccessible.Release(FAccessible);
+  inherited DestroyWnd;
+end;
+
 destructor TCustomThemedHexBookmarkList.Destroy;
 begin
+  TNimbusAccessible.Release(FAccessible);
   ThemeManager.UnregisterAware(Self);
   FScrollBar.Free;
   FItems.Free;

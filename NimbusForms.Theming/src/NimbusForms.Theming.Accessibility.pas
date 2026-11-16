@@ -6,18 +6,46 @@
   See LICENSE and THIRD-PARTY-NOTICES.md in the repository root.
 }
 
-unit NimbusForms.Controls.Accessibility;
+unit NimbusForms.Theming.Accessibility;
 
 interface
 
 uses
   Winapi.Windows,
+  Winapi.Messages,
   Winapi.oleacc,
-  System.Types;
+  System.Classes,
+  System.Types,
+  Vcl.Controls;
 
 type
   INimbusAccessibleSource = interface
     ['{5D6B7C2A-3E41-4B8F-9A57-1C0F6E2D8B34}']
+    function GetAccessibleName: string;
+    function GetAccessibleValue: string;
+    function GetAccessibleRole: Integer;
+    function GetAccessibleState: Integer;
+    function GetAccessibleDefaultAction: string;
+    function DoAccessibleDefaultAction: Boolean;
+    function GetAccessibleChildCount: Integer;
+    function GetAccessibleChildName(const AIndex: Integer): string;
+    function GetAccessibleChildValue(const AIndex: Integer): string;
+    function GetAccessibleChildRole(const AIndex: Integer): Integer;
+    function GetAccessibleChildState(const AIndex: Integer): Integer;
+    function GetAccessibleChildRect(const AIndex: Integer): TRect;
+    function GetAccessibleChildDefaultAction(const AIndex: Integer): string;
+    function DoAccessibleChildDefaultAction(const AIndex: Integer): Boolean;
+    function GetAccessibleChildAt(const APoint: TPoint): Integer;
+    function GetAccessibleFocusedChild: Integer;
+    procedure SelectAccessibleChild(const AIndex: Integer);
+  end;
+
+  TNimbusSimpleSource = class(TInterfacedObject, INimbusAccessibleSource)
+  private
+    FControl: TWinControl;
+    FRole: Integer;
+  public
+    constructor Create(const AControl: TWinControl; const ARole: Integer);
     function GetAccessibleName: string;
     function GetAccessibleValue: string;
     function GetAccessibleRole: Integer;
@@ -74,12 +102,106 @@ type
     constructor Create(const AHandle: HWND; const AInner: IAccessible; const ASource: INimbusAccessibleSource);
     procedure Detach;
     class function Obtain(const AHandle: HWND; const ASource: INimbusAccessibleSource): IAccessible;
+    class function Answer(const AControl: TWinControl; const ARole: Integer; var AAccessible: IAccessible; var AMessage: TMessage): Boolean;
+    class procedure Release(var AAccessible: IAccessible);
   end;
 
 implementation
 
 uses
   System.Variants;
+
+constructor TNimbusSimpleSource.Create(const AControl: TWinControl; const ARole: Integer);
+begin
+  inherited Create;
+  FControl := AControl;
+  FRole := ARole;
+end;
+
+function TNimbusSimpleSource.GetAccessibleName: string;
+begin
+  Result := GetShortHint(FControl.Hint);
+end;
+
+function TNimbusSimpleSource.GetAccessibleValue: string;
+begin
+  Result := '';
+end;
+
+function TNimbusSimpleSource.GetAccessibleRole: Integer;
+begin
+  Result := FRole;
+end;
+
+function TNimbusSimpleSource.GetAccessibleState: Integer;
+begin
+  Result := 0;
+  if FControl.TabStop and FControl.Enabled then Result := STATE_SYSTEM_FOCUSABLE;
+end;
+
+function TNimbusSimpleSource.GetAccessibleDefaultAction: string;
+begin
+  Result := '';
+end;
+
+function TNimbusSimpleSource.DoAccessibleDefaultAction: Boolean;
+begin
+  Result := False;
+end;
+
+function TNimbusSimpleSource.GetAccessibleChildCount: Integer;
+begin
+  Result := 0;
+end;
+
+function TNimbusSimpleSource.GetAccessibleChildName(const AIndex: Integer): string;
+begin
+  Result := '';
+end;
+
+function TNimbusSimpleSource.GetAccessibleChildValue(const AIndex: Integer): string;
+begin
+  Result := '';
+end;
+
+function TNimbusSimpleSource.GetAccessibleChildRole(const AIndex: Integer): Integer;
+begin
+  Result := ROLE_SYSTEM_LISTITEM;
+end;
+
+function TNimbusSimpleSource.GetAccessibleChildState(const AIndex: Integer): Integer;
+begin
+  Result := 0;
+end;
+
+function TNimbusSimpleSource.GetAccessibleChildRect(const AIndex: Integer): TRect;
+begin
+  Result := TRect.Empty;
+end;
+
+function TNimbusSimpleSource.GetAccessibleChildDefaultAction(const AIndex: Integer): string;
+begin
+  Result := '';
+end;
+
+function TNimbusSimpleSource.DoAccessibleChildDefaultAction(const AIndex: Integer): Boolean;
+begin
+  Result := False;
+end;
+
+function TNimbusSimpleSource.GetAccessibleChildAt(const APoint: TPoint): Integer;
+begin
+  Result := -1;
+end;
+
+function TNimbusSimpleSource.GetAccessibleFocusedChild: Integer;
+begin
+  Result := -1;
+end;
+
+procedure TNimbusSimpleSource.SelectAccessibleChild(const AIndex: Integer);
+begin
+end;
 
 constructor TNimbusAccessible.Create(const AHandle: HWND; const AInner: IAccessible; const ASource: INimbusAccessibleSource);
 begin
@@ -101,7 +223,24 @@ begin
   Result := TNimbusAccessible.Create(AHandle, LInner, ASource);
 end;
 
+class function TNimbusAccessible.Answer(const AControl: TWinControl; const ARole: Integer; var AAccessible: IAccessible; var AMessage: TMessage): Boolean;
+begin
+  Result := False;
+  if (DWORD(AMessage.LParam) <> DWORD(OBJID_CLIENT)) or (csDesigning in AControl.ComponentState) or not AControl.HandleAllocated then Exit;
+  if AAccessible = nil then AAccessible := Obtain(AControl.Handle, TNimbusSimpleSource.Create(AControl, ARole));
+  if AAccessible = nil then Exit;
+  AMessage.Result := LresultFromObject(IID_IAccessible, AMessage.WParam, AAccessible);
+  Result := True;
+end;
+
+class procedure TNimbusAccessible.Release(var AAccessible: IAccessible);
+begin
+  if AAccessible <> nil then (AAccessible as TNimbusAccessible).Detach;
+  AAccessible := nil;
+end;
+
 procedure TNimbusAccessible.Detach;
+
 begin
   FSource := nil;
 end;

@@ -96,7 +96,7 @@
         <DCCReference Include="..\..\NimbusForms.Theming\src\NimbusForms.Theming.Presets.pas"/>
         <DCCReference Include="..\..\NimbusForms.Theming\src\NimbusForms.Theming.Manager.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.Types.pas"/>
-        <DCCReference Include="..\src\NimbusForms.Controls.Accessibility.pas"/>
+        <DCCReference Include="..\..\NimbusForms.Theming\src\NimbusForms.Theming.Accessibility.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.Base.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.LogViewer.Types.pas"/>
         <DCCReference Include="..\src\NimbusForms.Controls.LogViewer.Encoding.pas"/>

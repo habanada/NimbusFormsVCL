@@ -19,7 +19,7 @@ uses
   Vcl.Controls,
   NimbusForms.Theming.Palette,
   NimbusForms.Controls.Types,
-  NimbusForms.Controls.Accessibility,
+  NimbusForms.Theming.Accessibility,
   NimbusForms.Rendering.Canvas;
 
 type
