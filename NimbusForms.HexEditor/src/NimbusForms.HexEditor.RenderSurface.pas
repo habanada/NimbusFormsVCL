@@ -47,10 +47,10 @@ type
     FFontCharset: TFontCharset;
     FFontPPI: Integer;
     FClipStack: TStack<GraphicsState>;
-    procedure SetBrushColor(const AColor: TThemeColor);
     // GDI+ needs the floating point exceptions masked while it draws; the mask of the caller is back at EndRender
     FFpuMask: TArithmeticExceptionMask;
     FFpuMasked: Boolean;
+    procedure SetBrushColor(const AColor: TThemeColor);
     procedure SetPenColor(const AColor: TThemeColor);
     procedure ConfigureTextFormat(const AFlags: THexTextFlags; const AMeasure: Boolean);
     procedure BuildRoundedPath(const ARect: TRect; const ARadius: Integer);
@@ -76,8 +76,6 @@ type
 
 implementation
 
-uses
-  System.Math;
 
 constructor TGdiPlusHexRenderSurface.Create;
 begin

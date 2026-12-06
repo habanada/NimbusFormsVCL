@@ -657,6 +657,8 @@ type
     function GetChecked(AIndex: Integer): Boolean;
     procedure SetChecked(AIndex: Integer; const AValue: Boolean);
     function ItemAtPos(const APoint: TPoint): Integer;
+    // the column under a point (the horizontal position only; -1 outside the columns or in a list without columns)
+    function ColumnAtPos(const APoint: TPoint): Integer;
     property Selected[AIndex: Integer]: Boolean read GetSelected write SetSelected;
     property CheckState[AIndex: Integer]: TThemedVirtualListCheckState read GetCheckState write SetCheckState;
     property Checked[AIndex: Integer]: Boolean read GetChecked write SetChecked;
@@ -4914,6 +4916,13 @@ var
 begin
   inherited MouseDown(Button, Shift, X, Y);
   if not Enabled then Exit;
+  // The control drops csClickEvents, and the VCL calls DblClick only with that style: the double click arrives here (ssDouble) and is passed on, else OnItemActivate
+  // would work with Enter only.
+  if (Button = mbLeft) and (ssDouble in Shift) and not (csClickEvents in ControlStyle) and not (FShowGlobalSearch and PtInRect(GetGlobalSearchRect, Point(X, Y))) then
+  begin
+    DblClick;
+    Exit;
+  end;
   if (Button = mbLeft) and FShowGlobalSearch and PtInRect(GetGlobalSearchRect, Point(X, Y)) then
   begin
     if (FGlobalFilterBox <> nil) and FGlobalFilterBox.CanFocus then FGlobalFilterBox.SetFocus;
@@ -5462,6 +5471,26 @@ begin
   EndCellEdit(False);
   UpdateScrollBar;
   Invalidate;
+end;
+
+function TCustomThemedVirtualList.ColumnAtPos(const APoint: TPoint): Integer;
+var
+  I: Integer;
+  LRect, LArea: TRect;
+begin
+  Result := -1;
+  if not IsTableMode then Exit;
+  LArea := GetItemArea;
+  for I := 0 to FColumns.Count - 1 do
+  begin
+    LRect := GetColumnRect(I, 0, 1);
+    if not FColumns[I].Frozen then
+    begin
+      if UseRightToLeftReading then LRect.Right := Min(LRect.Right, LArea.Right - GetCheckColumnWidth - GetDetailsColumnWidth - GetFrozenColumnsWidth)
+      else LRect.Left := Max(LRect.Left, LArea.Left + GetCheckColumnWidth + GetDetailsColumnWidth + GetFrozenColumnsWidth);
+    end;
+    if (APoint.X >= LRect.Left) and (APoint.X < LRect.Right) then Exit(I);
+  end;
 end;
 
 function TCustomThemedVirtualList.ItemAtPos(const APoint: TPoint): Integer;

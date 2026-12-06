@@ -9,7 +9,7 @@
         <TargetedPlatforms>3</TargetedPlatforms>
         <AppType>Console</AppType>
         <FrameworkType>VCL</FrameworkType>
-        <ProjectVersion>20.1</ProjectVersion>
+        <ProjectVersion>20.3</ProjectVersion>
         <DUnitXSourcePath Condition="'$(DUnitXSourcePath)'=='' and Exists('vendor\DUnitX\Source\DUnitX.TestFramework.pas')">vendor\DUnitX\Source</DUnitXSourcePath>
         <DUnitXSourcePath Condition="'$(DUnitXSourcePath)'=='' and Exists('$(BDS)\source\DUnitX\Source\DUnitX.TestFramework.pas')">$(BDS)\source\DUnitX\Source</DUnitXSourcePath>
         <DUnitXSourcePath Condition="'$(DUnitXSourcePath)'=='' and Exists('$(BDS)\source\ThirdParty\DUnitX\Source\DUnitX.TestFramework.pas')">$(BDS)\source\ThirdParty\DUnitX\Source</DUnitXSourcePath>
@@ -44,7 +44,6 @@
         <DCC_RangeChecking>true</DCC_RangeChecking>
         <DCC_IntegerOverflowCheck>true</DCC_IntegerOverflowCheck>
         <DCC_ConsoleTarget>true</DCC_ConsoleTarget>
-        <DCC_UsePackage>;$(DCC_UsePackage)</DCC_UsePackage>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_1)'!=''">
         <DCC_Define>DEBUG;FRAMEWORK_VCL;$(DCC_Define)</DCC_Define>

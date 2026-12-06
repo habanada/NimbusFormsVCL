@@ -30,6 +30,7 @@ type
     FOnDismissed, FOnExpired: TNimbusNotificationDismissEvent;
     FOnClosing: TNimbusNotificationClosingEvent;
     FOnAction: TNimbusNotificationActionEvent;
+    FOnMessageClick: TNimbusNotificationMessageEvent;
     FOnLinkClicked: TNimbusNotificationLinkEvent;
     FOnNavigation: TNimbusNotificationNavigationEvent;
     function GetCurrentMessageID: string;
@@ -89,6 +90,7 @@ type
     property OnDismissed: TNimbusNotificationDismissEvent read FOnDismissed write FOnDismissed;
     property OnExpired: TNimbusNotificationDismissEvent read FOnExpired write FOnExpired;
     property OnAction: TNimbusNotificationActionEvent read FOnAction write FOnAction;
+    property OnMessageClick: TNimbusNotificationMessageEvent read FOnMessageClick write FOnMessageClick;
     property OnLinkClicked: TNimbusNotificationLinkEvent read FOnLinkClicked write FOnLinkClicked;
     property OnNavigation: TNimbusNotificationNavigationEvent read FOnNavigation write FOnNavigation;
     property CurrentMessageID: string read GetCurrentMessageID;
@@ -119,6 +121,7 @@ type
     property OnDismissed;
     property OnExpired;
     property OnAction;
+    property OnMessageClick;
     property OnLinkClicked;
     property OnNavigation;
     property OnEnter;
@@ -492,7 +495,11 @@ begin
     -2: Dismiss(ID);
     -3: Previous;
     -4: Next;
-    -1: if (ALink <> '') and Assigned(FOnLinkClicked) then FOnLinkClicked(Self, ID, ALink);
+    -1: if ALink <> '' then
+        begin
+          if Assigned(FOnLinkClicked) then FOnLinkClicked(Self, ID, ALink);
+        end
+        else if Assigned(FOnMessageClick) then FOnMessageClick(Self, M);
   else
     if (AAction >= 0) and (AAction < M.Actions.Count) then
     begin

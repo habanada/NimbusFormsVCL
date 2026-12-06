@@ -141,7 +141,6 @@ type
 implementation
 
 uses
-  System.Math,
   System.SysUtils;
 
 constructor TNimbusRenderCanvas.Create;

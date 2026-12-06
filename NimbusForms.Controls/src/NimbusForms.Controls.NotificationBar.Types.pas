@@ -127,6 +127,9 @@ type
   TNimbusNotificationLinkEvent = procedure(Sender: TObject; const AID, AURL: string) of object;
   TNimbusNotificationClosingEvent = procedure(Sender: TObject; AMessage: TThemedIdeNotificationMessage;
     const AReason: TNimbusNotificationDismissReason; var AAllow: Boolean) of object;
+  // a click on the text of a message (not on a button, a link or the close mark)
+  TNimbusNotificationMessageEvent = procedure(Sender: TObject; AMessage: TThemedIdeNotificationMessage) of object;
+
   TNimbusNotificationNavigationEvent = procedure(Sender: TObject; const AID: string;
     const AIndex, ACount: Integer) of object;
 
