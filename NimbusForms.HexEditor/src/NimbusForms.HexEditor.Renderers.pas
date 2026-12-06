@@ -21,6 +21,8 @@ type
   THexCaretRenderer = class
   public
     procedure Render(const AContext: THexRenderContext; const ABounds: TRect; const AAscii: Boolean);
+    // a short bar under the digit that is typed next (the frame of the whole cell is drawn by the cell)
+    procedure RenderNibble(const AContext: THexRenderContext; const ABounds: TRect);
   end;
 
   THexCellRenderer = class
@@ -142,6 +144,27 @@ begin
   AContext.Surface.DrawRectangle(AContext.Theme.CaretColor, LCaret);
 end;
 
+procedure THexCaretRenderer.RenderNibble(const AContext: THexRenderContext; const ABounds: TRect);
+var
+  LHalf, LY: Integer;
+begin
+  if (AContext = nil) or (AContext.Surface = nil) or (not AContext.Focused) then
+    Exit;
+  // the text of a byte is two thirds of the cell: the bar sits under the first or the second digit
+  LHalf := Max(2, ((ABounds.Right - ABounds.Left) * 2 div 3) div 2);
+  LY := ABounds.Bottom - 4;
+  if AContext.IsHighNibble then
+  begin
+    AContext.Surface.DrawLine(AContext.Theme.CaretColor, ABounds.Left, LY, ABounds.Left + LHalf - 1, LY);
+    AContext.Surface.DrawLine(AContext.Theme.CaretColor, ABounds.Left, LY - 1, ABounds.Left + LHalf - 1, LY - 1);
+  end
+  else
+  begin
+    AContext.Surface.DrawLine(AContext.Theme.CaretColor, ABounds.Left + LHalf, LY, ABounds.Left + LHalf * 2 - 1, LY);
+    AContext.Surface.DrawLine(AContext.Theme.CaretColor, ABounds.Left + LHalf, LY - 1, ABounds.Left + LHalf * 2 - 1, LY - 1);
+  end;
+end;
+
 { THexCellRenderer }
 
 constructor THexCellRenderer.Create;
@@ -161,6 +184,8 @@ procedure THexCellRenderer.RenderByteCell(const AContext: THexRenderContext;
   const ACursor, AAscii: Boolean);
 var
   LFore: TThemeColor;
+  LFrame: TRect;
+  LSelection: Boolean;
 begin
   if (AContext = nil) or (AContext.Surface = nil) then
     Exit;
@@ -171,9 +196,24 @@ begin
   AContext.Surface.DrawText(AText, ABounds, LFore, [htfVCenter, htfLeft, htfNoPadding]);
   if ACursor then
   begin
-    if AContext.Focused and (AContext.Selection <> nil) and not AContext.Selection.IsEmpty then
-      // with a selection the cursor is the whole cell, framed like the fill (a frame of one nibble would cut into the text)
-      AContext.Surface.DrawRectangle(AContext.Theme.CaretColor, Rect(AFillBounds.Left, AFillBounds.Top, AFillBounds.Right - 1, AFillBounds.Bottom - 1))
+    LSelection := AContext.Focused and (AContext.Selection <> nil) and not AContext.Selection.IsEmpty;
+    if AAscii then
+    begin
+      // the text column: a frame around the cell with a selection, else the thin bar of the caret
+      if LSelection then
+        AContext.Surface.DrawRectangle(AContext.Theme.CaretColor, Rect(AFillBounds.Left, AFillBounds.Top, AFillBounds.Right - 1, AFillBounds.Bottom - 1))
+      else
+        FCaretRenderer.Render(AContext, ABounds, AAscii);
+    end
+    else if AContext.Focused and not AContext.InsertMode then
+    begin
+      // the byte: a fine frame around the whole cell (a little wider than the text, so that it does not cut into the digits), and for the digit that is typed next a short
+      // bar under it (not when bytes are selected)
+      LFrame := Rect(AFillBounds.Left - 2, AFillBounds.Top, AFillBounds.Left + ((ABounds.Right - ABounds.Left) * 5) div 6 + 1, AFillBounds.Bottom - 1);
+      AContext.Surface.DrawRectangle(AContext.Theme.CaretColor, LFrame);
+      if not LSelection then
+        FCaretRenderer.RenderNibble(AContext, ABounds);
+    end
     else
       FCaretRenderer.Render(AContext, ABounds, AAscii);
   end;
