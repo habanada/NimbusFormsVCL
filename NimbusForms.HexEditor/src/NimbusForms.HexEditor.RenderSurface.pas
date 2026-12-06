@@ -4,6 +4,7 @@ interface
 
 uses
   Winapi.Windows,
+  System.Math,
   Winapi.GDIPAPI,
   Winapi.GDIPOBJ,
   System.Types,
@@ -47,6 +48,9 @@ type
     FFontPPI: Integer;
     FClipStack: TStack<GraphicsState>;
     procedure SetBrushColor(const AColor: TThemeColor);
+    // GDI+ needs the floating point exceptions masked while it draws; the mask of the caller is back at EndRender
+    FFpuMask: TArithmeticExceptionMask;
+    FFpuMasked: Boolean;
     procedure SetPenColor(const AColor: TThemeColor);
     procedure ConfigureTextFormat(const AFlags: THexTextFlags; const AMeasure: Boolean);
     procedure BuildRoundedPath(const ARect: TRect; const ARadius: Integer);
@@ -109,6 +113,8 @@ begin
   FCanvas := ACanvas;
   if FCanvas = nil then
     Exit;
+  FFpuMask := SetExceptionMask(exAllArithmeticExceptions);
+  FFpuMasked := True;
   FGraphics := TGPGraphics.Create(FCanvas.Handle);
   FGraphics.SetPageUnit(UnitPixel);
   FGraphics.SetSmoothingMode(SmoothingModeAntiAlias);
@@ -124,6 +130,13 @@ begin
   FGraphics.Free;
   FGraphics := nil;
   FCanvas := nil;
+  if FFpuMasked then
+  begin
+    // what GDI+ left in the status must not come back as an exception when the mask of the caller is set again
+    ClearExceptions(False);
+    SetExceptionMask(FFpuMask);
+    FFpuMasked := False;
+  end;
 end;
 
 procedure TGdiPlusHexRenderSurface.SetBrushColor(const AColor: TThemeColor);

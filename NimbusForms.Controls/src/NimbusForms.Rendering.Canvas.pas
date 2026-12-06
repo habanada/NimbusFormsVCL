@@ -12,6 +12,7 @@ interface
 
 uses
   Winapi.Windows,
+  System.Math,
   Winapi.GDIPAPI,
   Winapi.GDIPOBJ,
   System.Types,
