@@ -662,6 +662,26 @@ begin
   Result := AContext.Theme.CellBackColor;
 end;
 
+// the background mixed with the colour of the smallest range that holds the byte
+function TintedBackColor(const AContext: THexRenderContext; const ABack: TThemeColor; const AOffset: Int64): TThemeColor;
+const
+  CMix = 60;
+var
+  I: Integer;
+  LTint: TThemeColor;
+begin
+  Result := ABack;
+  for I := High(AContext.ColorRanges) downto 0 do
+    if (AOffset >= AContext.ColorRanges[I].Start) and (AOffset < AContext.ColorRanges[I].Start + AContext.ColorRanges[I].Length) then
+    begin
+      LTint := AContext.ColorRanges[I].Color;
+      Exit(ThemeColor(255,
+        (ThemeColorRed(ABack) * (255 - CMix) + ThemeColorRed(LTint) * CMix) div 255,
+        (ThemeColorGreen(ABack) * (255 - CMix) + ThemeColorGreen(LTint) * CMix) div 255,
+        (ThemeColorBlue(ABack) * (255 - CMix) + ThemeColorBlue(LTint) * CMix) div 255));
+    end;
+end;
+
 function GetByteBackColor(const AContext: THexRenderContext; const ARowBackColor: TThemeColor;
   const AValue: Byte; const ASelected, AHighlighted, AActiveColumn, AModified, ALineBreak,
   AHover: Boolean): TThemeColor;
@@ -803,6 +823,8 @@ begin
 
       LHexBack := GetByteBackColor(AContext, LRowBackColor, LValue, LSelected, LHighlighted,
         LActiveCol, LModified, LLineBreak, LHover);
+      if (Length(AContext.ColorRanges) > 0) and not (LSelected or LHighlighted or LModified or LHover) then
+        LHexBack := TintedBackColor(AContext, LHexBack, LOffset);
       LHexFore := GetByteForeColor(AContext, LValue, LSelected, LHighlighted, False, LModified, LLineBreak);
 
       LHexFillBounds := LHexBounds;
@@ -828,6 +850,8 @@ begin
         LAsciiText := GetAsciiText(AContext, LValue, LLineBreakKind);
         LAsciiBack := GetByteBackColor(AContext, LRowBackColor, LValue, LSelected, LHighlighted,
           LActiveCol, LModified, LLineBreak, LHover);
+        if (Length(AContext.ColorRanges) > 0) and not (LSelected or LHighlighted or LModified or LHover) then
+          LAsciiBack := TintedBackColor(AContext, LAsciiBack, LOffset);
         LAsciiFore := GetByteForeColor(AContext, LValue, LSelected, LHighlighted, True, LModified, LLineBreak);
         if (LAsciiBounds.Right >= LScrollClip.Left) and (LAsciiBounds.Left <= LScrollClip.Right) then
         begin

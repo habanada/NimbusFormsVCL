@@ -149,20 +149,21 @@ begin
   if (AX < FBounds.Left) or (AX >= FBounds.Right) or (AY < FBounds.Top) or (AY >= FBounds.Bottom) then
     Exit(sspNone);
   LThumb := ThumbRect;
-  if (AX >= LThumb.Left) and (AX < LThumb.Right) and (AY >= LThumb.Top) and (AY < LThumb.Bottom) then
-    Exit(sspThumb);
+  // the thumb is grabbed over the whole width of the bar and its whole length (the drawn thumb has a margin that must not count as the track)
   if FVertical then
   begin
     LPos := AY;
-    LThumbStart := LThumb.Top;
-    LThumbEnd := LThumb.Bottom;
+    LThumbStart := ThumbStart;
+    LThumbEnd := LThumbStart + ThumbLength;
   end
   else
   begin
     LPos := AX;
-    LThumbStart := LThumb.Left;
-    LThumbEnd := LThumb.Right;
+    LThumbStart := ThumbStart;
+    LThumbEnd := LThumbStart + ThumbLength;
   end;
+  if (LPos >= LThumbStart) and (LPos < LThumbEnd) then
+    Exit(sspThumb);
   if LPos < LThumbStart then
     Result := sspTrackBefore
   else if LPos >= LThumbEnd then

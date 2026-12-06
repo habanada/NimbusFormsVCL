@@ -20,6 +20,7 @@ uses
   NimbusForms.HexEditor.Options,
   NimbusForms.HexEditor.Theme,
   NimbusForms.HexEditor.DataSource,
+  NimbusForms.HexEditor.Document,
   NimbusForms.HexEditor.Bookmarks,
   NimbusForms.HexEditor.Search,
   NimbusForms.HexEditor.SearchService,
@@ -85,6 +86,14 @@ type
   THexByteTooltipEvent = procedure(Sender: TObject; const AOffset: Int64;
     const AValue: Byte; var AText: string; var ACancel: Boolean) of object;
 
+  // The tip of a byte is shown by the program instead of the built-in tip: AText is the text (as OnByteTooltip made it), AScreenPos the place of the mouse; AHandled True
+  // if the program showed it
+  THexTooltipShowEvent = procedure(Sender: TObject; const AText: string; const AScreenPos: TPoint; var AHandled: Boolean) of object;
+
+  // Bytes were put in (ADelta > 0, at AOffset) or taken out (ADelta < 0, -ADelta bytes from AOffset on): by typing, paste, delete, replace, undo and redo alike. The program
+  // moves what it keeps at offsets (bookmarks, notes, parts) with it.
+  THexRangeChangeEvent = procedure(Sender: TObject; const AOffset, ADelta: Int64) of object;
+
   TCustomThemedHexEditor = class(TCustomControl, IThemeAware)
   private
     FAccessible: IAccessible;
@@ -127,6 +136,12 @@ type
     FOnBookmarksChange: TNotifyEvent;
     FOnDataSourceChange: TNotifyEvent;
     FOnByteTooltip: THexByteTooltipEvent;
+    FOnTooltipShow: THexTooltipShowEvent;
+    FOnTooltipHide: TNotifyEvent;
+    FOnRangeChange: THexRangeChangeEvent;
+    FOnScroll: TNotifyEvent;
+    FShowVerticalScrollBar: Boolean;
+    FColorRanges: TArray<THexColorRange>;
     FTooltipTimer: TTimer;
     FTooltipControl: TThemedHexTooltip;
     FTooltipOffset: Int64;
@@ -150,6 +165,13 @@ type
     FOnRequestGotoOffset: TNotifyEvent;
     FUseIntegratedFindReplaceDialog: Boolean;
     procedure SetUseIntegratedFindReplaceDialog(const AValue: Boolean);
+    procedure SetShowVerticalScrollBar(const AValue: Boolean);
+    function GetTopOffset: Int64;
+    function GetHasSelection: Boolean;
+    function GetSelectionStart: Int64;
+    function GetSelectionLength: Int64;
+    procedure UndoOne;
+    procedure RedoOne;
     function GetActiveSearchMatch: THexSearchMatch;
     function GetDataLength: Int64;
     function GetModified: Boolean;
@@ -228,6 +250,8 @@ type
     procedure ApplyTheme(const APalette: TThemePalette);
     procedure LoadBytes(const AData: TBytes);
     procedure LoadFromDataSource(const ADataSource: IHexDataSource);
+    // A document (the original and the changes on top of it): the editor shows it and edits it (NativeLens keeps the document to save it)
+    procedure LoadDocument(const ADocument: THexDocument);
     procedure Clear;
     procedure Undo;
     procedure Redo;
@@ -254,6 +278,22 @@ type
     function TryReadBytes(const AOffset: Int64; const ACount: Integer; out ABytes: TBytes): Boolean;
     procedure InsertBytes(const AOffset: Int64; const ABytes: TBytes);
     procedure OverwriteBytes(const AOffset: Int64; const ABytes: TBytes);
+    // The same without exceptions: False (and nothing changed) when it cannot be done (read only, a place that is outside, nothing to do). One step of undo each.
+    function TryInsertBytes(const AOffset: Int64; const ABytes: TBytes): Boolean;
+    function TryDeleteBytes(const AOffset, ALength: Int64): Boolean;
+    function TryOverwriteBytes(const AOffset: Int64; const ABytes: TBytes): Boolean;
+    // The bytes as they are now (fewer when the end is reached; nothing outside)
+    function ReadBytes(const AOffset: Int64; const ACount: Integer): TBytes;
+    // Edits made between BeginUndoGroup and EndUndoGroup (calls can be nested) are undone and redone together.
+    procedure BeginUndoGroup;
+    procedure EndUndoGroup;
+    // Scrolls so the row of AOffset is the first visible one; the cursor stays where it is.
+    procedure ScrollToOffset(const AOffset: Int64);
+    // Tints parts of the bytes (see THexColorRange); an empty list takes the tint away
+    procedure SetColorRanges(const ARanges: TArray<THexColorRange>);
+    // the search of the dialog goes on (the last search of the integrated dialog)
+    function FindReplaceNext: Boolean;
+    function FindReplacePrevious: Boolean;
     procedure DeleteBytes(const AOffset, ALength: Int64);
     procedure DeleteSelection;
     procedure ClearSelection;
@@ -376,6 +416,19 @@ type
     property OnBookmarksChange: TNotifyEvent read FOnBookmarksChange write FOnBookmarksChange;
     property OnDataSourceChange: TNotifyEvent read FOnDataSourceChange write FOnDataSourceChange;
     property OnByteTooltip: THexByteTooltipEvent read FOnByteTooltip write FOnByteTooltip;
+    property OnTooltipShow: THexTooltipShowEvent read FOnTooltipShow write FOnTooltipShow;
+    property OnTooltipHide: TNotifyEvent read FOnTooltipHide write FOnTooltipHide;
+    property OnRangeChange: THexRangeChangeEvent read FOnRangeChange write FOnRangeChange;
+    // Fired when the first visible row changes (scrolling, wheel, cursor movement).
+    property OnScroll: TNotifyEvent read FOnScroll write FOnScroll;
+    // Offset of the first visible row.
+    property TopOffset: Int64 read GetTopOffset;
+    // The selected bytes (Selection has the same as an object)
+    property HasSelection: Boolean read GetHasSelection;
+    property SelectionStart: Int64 read GetSelectionStart;
+    property SelectionLength: Int64 read GetSelectionLength;
+    // False hides the built-in vertical scroll bar (for a scroll bar or overview next to the editor).
+    property ShowVerticalScrollBar: Boolean read FShowVerticalScrollBar write SetShowVerticalScrollBar default True;
     property DataSource: IHexDataSource read FDataSource;
     property Selection: THexSelection read FSelection;
     property Bookmarks: THexBookmarkManager read FBookmarks;
@@ -412,6 +465,8 @@ type
     property OnMouseMove;
     property OnMouseUp;
     property OnCursorChange;
+    property OnScroll;
+    property ShowVerticalScrollBar;
     property OnSelectionChange;
     property OnModifiedChange;
     property OnUndoRedoStateChange;
@@ -429,7 +484,6 @@ uses
   System.Math,
   System.Generics.Defaults,
   System.IOUtils,
-  NimbusForms.HexEditor.Document,
   NimbusForms.HexEditor.Export,
   NimbusForms.HexEditor.Clipboard,
   NimbusForms.HexEditor.FindReplace,
@@ -480,6 +534,7 @@ begin
   FActiveEditArea := hhaHexCell;
   FIsHighNibble := True;
   FSelectionAnchor := -1;
+  FShowVerticalScrollBar := True;
   FRowHeightCache := 18;
 
   Font.Name := 'Consolas';
@@ -699,7 +754,7 @@ begin
   LClientH := ClientHeight;
   LTotalRows := TotalRows;
 
-  LVNeeded := LTotalRows > Max(1, (LClientH - LHeaderHeight) div LRowHeight);
+  LVNeeded := FShowVerticalScrollBar and (LTotalRows > Max(1, (LClientH - LHeaderHeight) div LRowHeight));
   if LVNeeded then
     LVisibleWidth := LClientW - LThickness
   else
@@ -710,7 +765,7 @@ begin
   else
     LContentHeight := LClientH - LHeaderHeight;
   LVisibleRows := Max(1, LContentHeight div LRowHeight);
-  LVNeeded := LTotalRows > LVisibleRows;
+  LVNeeded := FShowVerticalScrollBar and (LTotalRows > LVisibleRows);
 
   FVScrollBar.Configure(Integer(Min(Int64(MaxInt), LTotalRows)), LVisibleRows,
     Integer(Min(Int64(MaxInt), FTopRow)));
@@ -748,7 +803,75 @@ begin
     UpdateScrollbars;
     CancelTooltip;
     Invalidate;
+    if Assigned(FOnScroll) then
+      FOnScroll(Self);
   end;
+end;
+
+procedure TCustomThemedHexEditor.SetColorRanges(const ARanges: TArray<THexColorRange>);
+begin
+  FColorRanges := ARanges;
+  Invalidate;
+end;
+
+// the ranges that touch the bytes on the screen, the largest first (at most 1500)
+function VisibleColorRanges(const ARanges: TArray<THexColorRange>; const AFirst, ALast: Int64): TArray<THexColorRange>;
+var
+  I, N, J: Integer;
+  LItem: THexColorRange;
+begin
+  SetLength(Result, 0);
+  N := 0;
+  for I := 0 to High(ARanges) do
+    if (ARanges[I].Start <= ALast) and (ARanges[I].Start + ARanges[I].Length > AFirst) then
+    begin
+      if N >= 1500 then
+        Break;
+      SetLength(Result, N + 1);
+      LItem := ARanges[I];
+      J := N - 1;
+      while (J >= 0) and (Result[J].Length < LItem.Length) do
+      begin
+        Result[J + 1] := Result[J];
+        Dec(J);
+      end;
+      Result[J + 1] := LItem;
+      Inc(N);
+    end;
+end;
+
+procedure TCustomThemedHexEditor.SetShowVerticalScrollBar(const AValue: Boolean);
+begin
+  if FShowVerticalScrollBar = AValue then
+    Exit;
+  FShowVerticalScrollBar := AValue;
+  UpdateScrollbars;
+  Invalidate;
+end;
+
+function TCustomThemedHexEditor.GetHasSelection: Boolean;
+begin
+  Result := FSelection.Length > 0;
+end;
+
+function TCustomThemedHexEditor.GetSelectionStart: Int64;
+begin
+  Result := FSelection.Start;
+end;
+
+function TCustomThemedHexEditor.GetSelectionLength: Int64;
+begin
+  Result := FSelection.Length;
+end;
+
+function TCustomThemedHexEditor.GetTopOffset: Int64;
+begin
+  Result := FTopRow * FOptions.BytesPerRow;
+end;
+
+procedure TCustomThemedHexEditor.ScrollToOffset(const AOffset: Int64);
+begin
+  SetTopRow(Max(Int64(0), AOffset) div Max(1, FOptions.BytesPerRow));
 end;
 
 procedure TCustomThemedHexEditor.WMGetDlgCode(var Message: TWMGetDlgCode);
@@ -864,9 +987,18 @@ end;
 
 procedure TCustomThemedHexEditor.DoShowTooltip(const AText: string;
   const AScreenPos: TPoint);
+var
+  LHandled: Boolean;
 begin
   if AText = '' then
     Exit;
+  if Assigned(FOnTooltipShow) then
+  begin
+    LHandled := False;
+    FOnTooltipShow(Self, AText, AScreenPos, LHandled);
+    if LHandled then
+      Exit;
+  end;
   if FTooltipControl = nil then
     FTooltipControl := TThemedHexTooltip.Create(Self);
   FTooltipControl.ShowText(AText, Point(AScreenPos.X + 16, AScreenPos.Y + 16));
@@ -874,6 +1006,8 @@ end;
 
 procedure TCustomThemedHexEditor.DoHideTooltip;
 begin
+  if Assigned(FOnTooltipHide) then
+    FOnTooltipHide(Self);
   if FTooltipControl <> nil then
     FTooltipControl.HideTooltip;
 end;
@@ -1211,7 +1345,8 @@ end;
 
 procedure TCustomThemedHexEditor.KeyDown(var Key: Word; Shift: TShiftState);
 var
-  LHandled: Boolean;
+  LHandled, LExtend: Boolean;
+  LStart, LLength: Int64;
 begin
   if Key = VK_F3 then
   begin
@@ -1296,6 +1431,10 @@ begin
     Exit;
   end;
 
+  // Shift with a key that moves the cursor makes the selection longer (from the place where the selection started to the new place of the cursor)
+  LExtend := (ssShift in Shift) and (Key in [VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT, VK_HOME, VK_END]);
+  if LExtend and (FSelection.IsEmpty or (FSelectionAnchor < 0)) then
+    FSelectionAnchor := FCursorOffset;
   LHandled := True;
   case Key of
     VK_LEFT: SetCursorOffset(FCursorOffset - 1);
@@ -1324,7 +1463,25 @@ begin
   end;
   if LHandled then
   begin
-    FSelection.Clear(FCursorOffset);
+    if LExtend then
+    begin
+      if FCursorOffset >= FSelectionAnchor then
+      begin
+        LStart := FSelectionAnchor;
+        LLength := FCursorOffset - FSelectionAnchor + 1;
+      end
+      else
+      begin
+        LStart := FCursorOffset;
+        LLength := FSelectionAnchor - FCursorOffset + 1;
+      end;
+      FSelection.SetRange(LStart, LLength);
+    end
+    else
+    begin
+      FSelection.Clear(FCursorOffset);
+      FSelectionAnchor := FCursorOffset;
+    end;
     DoSelectionChange;
     Key := 0;
     Invalidate;
@@ -1344,6 +1501,7 @@ begin
     SetFocus;
   if Button <> mbLeft then
     Exit;
+  UpdateScrollbars; // the bounds must be those of what is drawn now
   LScrollBar := PointInScrollBars(X, Y);
   if LScrollBar <> nil then
   begin
@@ -1391,6 +1549,14 @@ var
 begin
   inherited MouseMove(Shift, X, Y);
 
+  if (FScrollDrag <> nil) and not (ssLeft in Shift) then
+  begin
+    // the button was released outside (lost capture): end the drag
+    FScrollDrag.EndDrag;
+    FScrollDrag := nil;
+    FDragging := False;
+    Invalidate;
+  end;
   if FScrollDrag <> nil then
   begin
     LNewPos := FScrollDrag.DragTo(X, Y);
@@ -1582,6 +1748,8 @@ var
 begin
   FDataSource.Insert(AOffset, AData);
   ShiftModifiedAfterInsert(AOffset, Length(AData));
+  if Assigned(FOnRangeChange) then
+    FOnRangeChange(Self, AOffset, Length(AData));
   for I := 0 to High(AData) do
     MarkModified(AOffset + I);
   if ARecord then
@@ -1612,6 +1780,8 @@ begin
     Move(LBuffer[0], LOld[0], LRead);
   FDataSource.Delete(AOffset, LCount);
   ShiftModifiedAfterDelete(AOffset, LCount);
+  if Assigned(FOnRangeChange) then
+    FOnRangeChange(Self, AOffset, -LCount);
   if ARecord then
   begin
     FUndoManager.Push(TEditCommand.Create(ekDelete, AOffset, LOld, nil));
@@ -1711,7 +1881,41 @@ begin
   Invalidate;
 end;
 
+procedure TCustomThemedHexEditor.BeginUndoGroup;
+begin
+  FUndoManager.BeginGroup;
+end;
+
+procedure TCustomThemedHexEditor.EndUndoGroup;
+begin
+  FUndoManager.EndGroup;
+end;
+
 procedure TCustomThemedHexEditor.Undo;
+var
+  LGroup: Integer;
+begin
+  if not CanEdit then Exit;
+  LGroup := FUndoManager.TopUndoGroup;
+  UndoOne;
+  if LGroup <> 0 then
+    while FUndoManager.TopUndoGroup = LGroup do
+      UndoOne;
+end;
+
+procedure TCustomThemedHexEditor.Redo;
+var
+  LGroup: Integer;
+begin
+  if not CanEdit then Exit;
+  LGroup := FUndoManager.TopRedoGroup;
+  RedoOne;
+  if LGroup <> 0 then
+    while FUndoManager.TopRedoGroup = LGroup do
+      RedoOne;
+end;
+
+procedure TCustomThemedHexEditor.UndoOne;
 var
   LCommand: TEditCommand;
 begin
@@ -1739,7 +1943,7 @@ begin
   Invalidate;
 end;
 
-procedure TCustomThemedHexEditor.Redo;
+procedure TCustomThemedHexEditor.RedoOne;
 var
   LCommand: TEditCommand;
 begin
@@ -2004,6 +2208,11 @@ begin
     if (FActiveMatchIndex >= 0) and (FActiveMatchIndex < FSearchMatches.Count) then
       FRenderContext.ActiveSearchMatch := FSearchMatches[FActiveMatchIndex];
     FRenderContext.FirstVisibleOffset := FTopRow * FOptions.BytesPerRow;
+    if Length(FColorRanges) > 0 then
+      FRenderContext.ColorRanges := VisibleColorRanges(FColorRanges, FRenderContext.FirstVisibleOffset,
+        FRenderContext.FirstVisibleOffset + Int64(VisibleRows + 1) * FOptions.BytesPerRow)
+    else
+      FRenderContext.ColorRanges := nil;
     FRenderContext.HorizontalScrollValue := FHScroll;
     FRenderContext.CursorOffset := FCursorOffset;
     FRenderContext.HoverOffset := FHoverOffset;
@@ -2125,6 +2334,86 @@ begin
   ClearSearch;
   SetCursorOffset(AOffset);
   Invalidate;
+end;
+
+procedure TCustomThemedHexEditor.LoadDocument(const ADocument: THexDocument);
+begin
+  if ADocument = nil then
+    raise EArgumentNilException.Create('document');
+  LoadFromDataSource(ADocument);
+end;
+
+function TCustomThemedHexEditor.ReadBytes(const AOffset: Int64; const ACount: Integer): TBytes;
+var
+  LRead: Integer;
+begin
+  SetLength(Result, 0);
+  if (FDataSource = nil) or (AOffset < 0) or (ACount <= 0) then
+    Exit;
+  SetLength(Result, ACount);
+  LRead := FDataSource.Read(AOffset, Result, ACount);
+  if LRead < 0 then
+    LRead := 0;
+  SetLength(Result, LRead);
+end;
+
+function TCustomThemedHexEditor.TryInsertBytes(const AOffset: Int64; const ABytes: TBytes): Boolean;
+begin
+  if (FDataSource = nil) or (not CanEdit) or (Length(ABytes) = 0) or (AOffset < 0) or (AOffset > FDataSource.Length) then
+    Exit(False);
+  try
+    ApplyInsert(AOffset, ABytes, True);
+  except
+    on Exception do
+      Exit(False);
+  end;
+  ClearSearch;
+  FSelection.Clear(ClampOffset(AOffset));
+  DoSelectionChange;
+  Invalidate;
+  Result := True;
+end;
+
+function TCustomThemedHexEditor.TryDeleteBytes(const AOffset, ALength: Int64): Boolean;
+begin
+  if (FDataSource = nil) or (not CanEdit) or (ALength <= 0) or (AOffset < 0) or (AOffset + ALength > FDataSource.Length) then
+    Exit(False);
+  try
+    ApplyDelete(AOffset, ALength, True);
+  except
+    on Exception do
+      Exit(False);
+  end;
+  ClearSearch;
+  FSelection.Clear(ClampOffset(AOffset));
+  DoSelectionChange;
+  Invalidate;
+  Result := True;
+end;
+
+// Replaces bytes in place (the size stays) as ONE step of undo; nothing is changed when it cannot be done.
+function TCustomThemedHexEditor.TryOverwriteBytes(const AOffset: Int64; const ABytes: TBytes): Boolean;
+begin
+  if (FDataSource = nil) or (not CanEdit) or (Length(ABytes) = 0) or (AOffset < 0) or (AOffset + Length(ABytes) > FDataSource.Length) then
+    Exit(False);
+  try
+    ApplyOverwrite(AOffset, ABytes, True);
+  except
+    on Exception do
+      Exit(False);
+  end;
+  Invalidate;
+  Result := True;
+end;
+
+function TCustomThemedHexEditor.FindReplaceNext: Boolean;
+begin
+  Result := FindNextFromIntegratedDialog;
+end;
+
+function TCustomThemedHexEditor.FindReplacePrevious: Boolean;
+begin
+  Result := FindPreviousFromIntegratedDialog;
 end;
 
 procedure TCustomThemedHexEditor.OverwriteBytes(const AOffset: Int64; const ABytes: TBytes);
@@ -2833,6 +3122,14 @@ begin
   end;
   ShiftModifiedAfterDelete(AOffset, ALength);
   ShiftModifiedAfterInsert(AOffset, Length(ABytes));
+  // a replace with another length moves what follows it (the shared part keeps its places)
+  if Assigned(FOnRangeChange) then
+  begin
+    if Length(ABytes) > ALength then
+      FOnRangeChange(Self, AOffset + ALength, Length(ABytes) - ALength)
+    else if Length(ABytes) < ALength then
+      FOnRangeChange(Self, AOffset + Length(ABytes), -(ALength - Length(ABytes)));
+  end;
   for I := 0 to High(ABytes) do MarkModified(AOffset + I);
   if ARecord then FUndoManager.Push(TEditCommand.Create(ekReplace, AOffset, LOld, ABytes));
   UpdateScrollbars;
