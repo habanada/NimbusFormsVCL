@@ -217,6 +217,8 @@ begin
       LRead := 0;
       while LRead < LReadSize do
       begin
+        // a source reads as much as the buffer holds: the buffer has to be there (a document gave 0 bytes for an empty one)
+        SetLength(LChunk, LReadSize - LRead);
         J := ASource.Read(LPosition + LRead, LChunk, LReadSize - LRead);
         if J <= 0 then raise EReadError.Create('The search data source returned an incomplete block');
         if (J > LReadSize - LRead) or (Length(LChunk) < J) then raise EReadError.Create('Invalid source block');
