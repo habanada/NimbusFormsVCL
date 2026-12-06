@@ -88,6 +88,11 @@ type
     FBitmapImage: TGPBitmap;
     FBitmapHandle: HBITMAP;
     FBitmapPalette: HPALETTE;
+    // GDI+ needs the floating point exceptions masked while it draws (its own calculations may touch NaN or infinity); the mask of the caller is back at EndRender
+    FFpuMask: TArithmeticExceptionMask;
+    FFpuMasked: Boolean;
+    procedure MaskFpu;
+    procedure UnmaskFpu;
     procedure SetBrushColor(const AColor: TThemeColor);
     procedure SetPen(const AColor: TThemeColor; const AWidth: Single);
     procedure BuildRoundedPath(const ARect: TRect; const ARadius: Integer);
@@ -160,12 +165,31 @@ begin
   inherited Destroy;
 end;
 
+procedure TNimbusRenderCanvas.MaskFpu;
+begin
+  if FFpuMasked then
+    Exit;
+  FFpuMask := SetExceptionMask(exAllArithmeticExceptions);
+  FFpuMasked := True;
+end;
+
+procedure TNimbusRenderCanvas.UnmaskFpu;
+begin
+  if not FFpuMasked then
+    Exit;
+  // what GDI+ left in the status of the unit must not come back as an exception when the mask of the caller is set again
+  ClearExceptions(False);
+  SetExceptionMask(FFpuMask);
+  FFpuMasked := False;
+end;
+
 procedure TNimbusRenderCanvas.BeginRender(const ACanvas: TCanvas);
 begin
   EndRender;
   FCanvas := ACanvas;
   if FCanvas = nil then
     Exit;
+  MaskFpu;
   FDC := FCanvas.Handle;
   FGraphics := TGPGraphics.Create(FDC);
   FGraphics.SetPageUnit(UnitPixel);
@@ -187,12 +211,14 @@ begin
   FGraphics := nil;
   FCanvas := nil;
   FStates := nil;
+  UnmaskFpu;
 end;
 
 procedure TNimbusRenderCanvas.BeginRenderGraphics(const AGraphics: TGPGraphics; const ADC: HDC);
 begin
   EndRender;
   if AGraphics = nil then Exit;
+  MaskFpu;
   FGraphics := AGraphics;
   FDC := ADC;
   FBorrowedGraphics := True;
@@ -585,13 +611,82 @@ begin
   DrawRectangle(AColor, ARect, 1.0);
 end;
 
+// GdipCreateBitmapFromHICON takes the transparency from the mask of the icon and drops the alpha channel of a 32 bit icon: everything that is transparent
+// comes out black. The colour bitmap of the icon is read directly here (straight alpha, as an icon stores it); nil if the icon has no alpha channel.
+function CreateIconBitmapWithAlpha(const AIcon: HICON): TGPBitmap;
+var
+  LInfo: TIconInfo;
+  LBmp: Winapi.Windows.TBitmap;
+  LHeader: TBitmapInfo;
+  LBits: TBytes;
+  LDC: HDC;
+  LData: TBitmapData;
+  LRect: TGPRect;
+  LRow, LCount: Integer;
+  LHasAlpha: Boolean;
+begin
+  Result := nil;
+  if not GetIconInfo(AIcon, LInfo) then Exit;
+  try
+    if (LInfo.hbmColor = 0) or (GetObject(LInfo.hbmColor, SizeOf(LBmp), @LBmp) = 0) or (LBmp.bmBitsPixel <> 32) or
+      (LBmp.bmWidth <= 0) or (LBmp.bmHeight <= 0) then Exit;
+    ZeroMemory(@LHeader, SizeOf(LHeader));
+    LHeader.bmiHeader.biSize := SizeOf(LHeader.bmiHeader);
+    LHeader.bmiHeader.biWidth := LBmp.bmWidth;
+    LHeader.bmiHeader.biHeight := -LBmp.bmHeight;
+    LHeader.bmiHeader.biPlanes := 1;
+    LHeader.bmiHeader.biBitCount := 32;
+    LHeader.bmiHeader.biCompression := BI_RGB;
+    SetLength(LBits, LBmp.bmWidth * LBmp.bmHeight * 4);
+    LDC := GetDC(0);
+    try
+      if GetDIBits(LDC, LInfo.hbmColor, 0, LBmp.bmHeight, @LBits[0], LHeader, DIB_RGB_COLORS) = 0 then Exit;
+    finally
+      ReleaseDC(0, LDC);
+    end;
+    LHasAlpha := False;
+    LCount := 0;
+    while LCount < Length(LBits) do
+    begin
+      if LBits[LCount + 3] <> 0 then
+      begin
+        LHasAlpha := True;
+        Break;
+      end;
+      Inc(LCount, 4);
+    end;
+    if not LHasAlpha then Exit;
+    Result := TGPBitmap.Create(LBmp.bmWidth, LBmp.bmHeight, PixelFormat32bppARGB);
+    LRect.X := 0;
+    LRect.Y := 0;
+    LRect.Width := LBmp.bmWidth;
+    LRect.Height := LBmp.bmHeight;
+    if Result.LockBits(LRect, ImageLockModeWrite, PixelFormat32bppARGB, LData) <> Ok then
+    begin
+      FreeAndNil(Result);
+      Exit;
+    end;
+    try
+      for LRow := 0 to LBmp.bmHeight - 1 do
+        Move(LBits[LRow * LBmp.bmWidth * 4], PByte(NativeInt(LData.Scan0) + NativeInt(LRow) * LData.Stride)^, LBmp.bmWidth * 4);
+    finally
+      Result.UnlockBits(LData);
+    end;
+  finally
+    if LInfo.hbmColor <> 0 then DeleteObject(LInfo.hbmColor);
+    if LInfo.hbmMask <> 0 then DeleteObject(LInfo.hbmMask);
+  end;
+end;
+
 procedure TNimbusRenderCanvas.DrawIcon(const AIcon: HICON; const ARect: TRect);
 begin
   if (FGraphics = nil) or (AIcon = 0) or NimbusRectIsEmpty(ARect) then Exit;
   if (FIconBitmap = nil) or (FIconBitmapHandle <> AIcon) then
   begin
     FIconBitmap.Free;
-    FIconBitmap := TGPBitmap.Create(AIcon);
+    FIconBitmap := CreateIconBitmapWithAlpha(AIcon);
+    if FIconBitmap = nil then
+      FIconBitmap := TGPBitmap.Create(AIcon);
     FIconBitmapHandle := AIcon;
   end;
   FGraphics.DrawImage(FIconBitmap, ARect.Left, ARect.Top, ARect.Width, ARect.Height);
