@@ -152,7 +152,7 @@ begin
     Exit;
   // the text of a byte is two thirds of the cell: the bar sits under the first or the second digit
   LHalf := Max(2, ((ABounds.Right - ABounds.Left) * 2 div 3) div 2);
-  LY := ABounds.Bottom - 5;
+  LY := ABounds.Bottom - 4;
   if AContext.IsHighNibble then
   begin
     AContext.Surface.DrawLine(AContext.Theme.CaretColor, ABounds.Left, LY, ABounds.Left + LHalf - 1, LY);
@@ -201,7 +201,7 @@ begin
     begin
       // the text column: a frame around the cell with a selection, else the thin bar of the caret
       if LSelection then
-        AContext.Surface.DrawRectangle(AContext.Theme.CaretColor, Rect(AFillBounds.Left, AFillBounds.Top, AFillBounds.Right - 1, AFillBounds.Bottom - 1))
+        AContext.Surface.DrawRectangle(AContext.Theme.CaretColor, Rect(AFillBounds.Left, AFillBounds.Top, AFillBounds.Right - 1, AFillBounds.Bottom - 2))
       else
         FCaretRenderer.Render(AContext, ABounds, AAscii);
     end
@@ -209,7 +209,7 @@ begin
     begin
       // the byte: a fine frame around the whole cell (a little wider than the text, so that it does not cut into the digits), and for the digit that is typed next a short
       // bar under it (not when bytes are selected)
-      LFrame := Rect(AFillBounds.Left - 2, AFillBounds.Top, AFillBounds.Left + ((ABounds.Right - ABounds.Left) * 5) div 6 + 1, AFillBounds.Bottom - 1);
+      LFrame := Rect(AFillBounds.Left - 2, AFillBounds.Top, AFillBounds.Left + ((ABounds.Right - ABounds.Left) * 5) div 6 + 1, AFillBounds.Bottom - 2);
       AContext.Surface.DrawRectangle(AContext.Theme.CaretColor, LFrame);
       if not LSelection then
         FCaretRenderer.RenderNibble(AContext, ABounds);
