@@ -80,6 +80,8 @@ type
     FCloseButtonSize: Integer;
     FLogicalCloseButtonSize: Integer;
     FCloseButtonAreaWidth: Integer;
+    // room behind the close button (2 px more than the centred button had): the button keeps its distance to the text
+    FCloseButtonTrailing: Integer;
     FLogicalCloseButtonAreaWidth: Integer;
     FIconSize: Integer;
     FLogicalIconSize: Integer;
@@ -909,7 +911,8 @@ begin
   FTextPaddingHorizontal := NimbusScaleValue(FLogicalTextPaddingHorizontal - Ord(FStyleMode = stCompact) * Min(4, Max(0, FLogicalTextPaddingHorizontal)), LPPI);
   FTextPaddingVertical := NimbusScaleValue(FLogicalTextPaddingVertical - Ord(FStyleMode = stCompact) * Min(1, Max(0, FLogicalTextPaddingVertical)), LPPI);
   FCloseButtonSize := NimbusScaleValue(FLogicalCloseButtonSize - Ord(FStyleMode = stCompact) * Min(2, Max(0, FLogicalCloseButtonSize - 8)), LPPI);
-  FCloseButtonAreaWidth := NimbusScaleValue(FLogicalCloseButtonAreaWidth - Ord(FStyleMode = stCompact) * Min(4, Max(0, FLogicalCloseButtonAreaWidth - 12)), LPPI);
+  FCloseButtonTrailing := NimbusScaleValue(2, LPPI);
+  FCloseButtonAreaWidth := NimbusScaleValue(FLogicalCloseButtonAreaWidth - Ord(FStyleMode = stCompact) * Min(4, Max(0, FLogicalCloseButtonAreaWidth - 12)), LPPI) + FCloseButtonTrailing;
   FIconSize := NimbusScaleValue(FLogicalIconSize - Ord(FStyleMode = stCompact) * Min(2, Max(0, FLogicalIconSize - 10)), LPPI);
   FBadgeHorizontalPadding := NimbusScaleValue(FLogicalBadgeHorizontalPadding - Ord(FStyleMode = stCompact) * Min(2, Max(0, FLogicalBadgeHorizontalPadding - 2)), LPPI);
   FBadgeHeight := NimbusScaleValue(FLogicalBadgeHeight - Ord(FStyleMode = stCompact) * Min(3, Max(0, FLogicalBadgeHeight - 12)), LPPI);
@@ -1255,7 +1258,7 @@ function TCustomThemedTabControl.GetCloseButtonRect(const ATabRect: TRect): TRec
 var
   LX, LY: Integer;
 begin
-  LX := ATabRect.Right - FCloseButtonAreaWidth + (FCloseButtonAreaWidth - FCloseButtonSize) div 2;
+  LX := ATabRect.Right - FCloseButtonAreaWidth + (FCloseButtonAreaWidth - FCloseButtonTrailing - FCloseButtonSize) div 2;
   LY := ATabRect.Top + (ATabRect.Height - FCloseButtonSize) div 2;
   Result := Rect(LX, LY, LX + FCloseButtonSize, LY + FCloseButtonSize);
 end;
