@@ -7,6 +7,7 @@ uses
   System.Generics.Collections,
   NimbusForms.Theming.Types,
   NimbusForms.HexEditor.Types,
+  NimbusForms.HexEditor.TextColumn,
   NimbusForms.HexEditor.Options,
   NimbusForms.HexEditor.Theme,
   NimbusForms.HexEditor.DataSource,
@@ -56,6 +57,8 @@ type
     ModifiedOffsets: TDictionary<Int64, Boolean>;
     // the tinted ranges that touch the visible bytes, the largest first
     ColorRanges: TArray<THexColorRange>;
+    // what the text column shows for the bytes (the default shows ASCII)
+    TextColumn: THexTextColumn;
     FirstVisibleOffset: Int64;
     CursorOffset: Int64;
     HoverOffset: Int64;

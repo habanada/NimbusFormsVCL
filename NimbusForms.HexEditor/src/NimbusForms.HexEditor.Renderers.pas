@@ -9,6 +9,7 @@ uses
   Vcl.Graphics,
   NimbusForms.Theming.Types,
   NimbusForms.HexEditor.Types,
+  NimbusForms.HexEditor.TextColumn,
   NimbusForms.HexEditor.Strings,
   NimbusForms.HexEditor.Options,
   NimbusForms.HexEditor.Theme,
@@ -768,7 +769,7 @@ var
   LNextSelected: Boolean;
   LHexCursor, LAsciiCursor: Boolean;
   LBookmark: THexBookmark;
-  LAsciiText: string;
+  LAsciiText, LCellText: string;
 begin
   LRowBounds := Rect(AContext.Bounds.Left, AY, AContext.Bounds.Right, AY + AMetrics.RowHeight);
   LRowBackColor := GetRowBackColor(AContext, ARowOffset);
@@ -848,6 +849,8 @@ begin
         LAsciiBounds := Rect(AMetrics.GetAsciiCellX(I), AY,
           AMetrics.GetAsciiCellX(I) + AMetrics.AsciiCellWidth, AY + AMetrics.RowHeight);
         LAsciiText := GetAsciiText(AContext, LValue, LLineBreakKind);
+        if (AContext.TextColumn.Mode <> tcmAscii) and HexTextColumnCell(AContext.TextColumn, ARowBuffer, I, ARead, LOffset, LCellText) then
+          LAsciiText := LCellText;
         LAsciiBack := GetByteBackColor(AContext, LRowBackColor, LValue, LSelected, LHighlighted,
           LActiveCol, LModified, LLineBreak, LHover);
         if (Length(AContext.ColorRanges) > 0) and not (LSelected or LHighlighted or LModified or LHover) then

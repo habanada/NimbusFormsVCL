@@ -17,6 +17,7 @@ uses
   NimbusForms.Theming.Types,
   NimbusForms.Theming.Palette,
   NimbusForms.HexEditor.Types,
+  NimbusForms.HexEditor.TextColumn,
   NimbusForms.HexEditor.Options,
   NimbusForms.HexEditor.Theme,
   NimbusForms.HexEditor.DataSource,
@@ -86,6 +87,17 @@ type
   THexByteTooltipEvent = procedure(Sender: TObject; const AOffset: Int64;
     const AValue: Byte; var AText: string; var ACancel: Boolean) of object;
 
+  // What was done (one line of the history of the changes): the kind, where, how many bytes were there before and after, the group of an undo group (0: none), and whether
+  // it was taken back (it waits to be done again)
+  THexUndoInfo = record
+    Kind: TEditKind;
+    Offset: Int64;
+    OldLength: Int64;
+    NewLength: Int64;
+    GroupId: Integer;
+    Undone: Boolean;
+  end;
+
   // The tip of a byte is shown by the program instead of the built-in tip: AText is the text (as OnByteTooltip made it), AScreenPos the place of the mouse; AHandled True
   // if the program showed it
   THexTooltipShowEvent = procedure(Sender: TObject; const AText: string; const AScreenPos: TPoint; var AHandled: Boolean) of object;
@@ -142,6 +154,7 @@ type
     FOnScroll: TNotifyEvent;
     FShowVerticalScrollBar: Boolean;
     FColorRanges: TArray<THexColorRange>;
+    FTextColumn: THexTextColumn;
     FTooltipTimer: TTimer;
     FTooltipControl: TThemedHexTooltip;
     FTooltipOffset: Int64;
@@ -166,6 +179,8 @@ type
     FUseIntegratedFindReplaceDialog: Boolean;
     procedure SetUseIntegratedFindReplaceDialog(const AValue: Boolean);
     procedure SetShowVerticalScrollBar(const AValue: Boolean);
+    procedure SetTextColumnEncoding(const AValue: string);
+    function GetTextColumnEncoding: string;
     function GetTopOffset: Int64;
     function GetHasSelection: Boolean;
     function GetSelectionStart: Int64;
@@ -291,6 +306,8 @@ type
     procedure ScrollToOffset(const AOffset: Int64);
     // Tints parts of the bytes (see THexColorRange); an empty list takes the tint away
     procedure SetColorRanges(const ARanges: TArray<THexColorRange>);
+    // The history of the changes: what was done, oldest first, then what was taken back (the next one that Redo does is the last of the list). No bytes are copied.
+    function UndoSummary: TArray<THexUndoInfo>;
     // the search of the dialog goes on (the last search of the integrated dialog)
     function FindReplaceNext: Boolean;
     function FindReplacePrevious: Boolean;
@@ -423,6 +440,9 @@ type
     property OnScroll: TNotifyEvent read FOnScroll write FOnScroll;
     // Offset of the first visible row.
     property TopOffset: Int64 read GetTopOffset;
+    // What the text column shows: ASCII (the default), UTF-8, UTF-16LE, UTF-16BE or a code page (CP1252, CP437, KOI8-R ...; see HexTextColumnNames). When the name is one of the
+    // encodings of EncodingName, copying as text and searching for text use it as well.
+    property TextColumnEncoding: string read GetTextColumnEncoding write SetTextColumnEncoding;
     // The selected bytes (Selection has the same as an object)
     property HasSelection: Boolean read GetHasSelection;
     property SelectionStart: Int64 read GetSelectionStart;
@@ -495,6 +515,7 @@ begin
   inherited Create(AOwner);
   FSearchProviders := THexSearchProviderCollection.Create;
   FTextEncoding := THexTextEncoding.Create;
+  FTextColumn := HexTextColumnFor('ASCII');
   FUseIntegratedFindReplaceDialog := True;
   FEncodingName := 'UTF-8';
   ControlStyle := [csCaptureMouse, csClickEvents, csDoubleClicks, csOpaque];
@@ -862,6 +883,53 @@ end;
 function TCustomThemedHexEditor.GetSelectionLength: Int64;
 begin
   Result := FSelection.Length;
+end;
+
+procedure TCustomThemedHexEditor.SetTextColumnEncoding(const AValue: string);
+begin
+  FTextColumn := HexTextColumnFor(AValue);
+  // copying as text and searching for text use the same encoding when the editor knows it (ASCII leaves the encoding as it is)
+  if FTextColumn.Name <> 'ASCII' then
+    try
+      SetEncodingName(FTextColumn.Name);
+    except
+      on EArgumentException do
+        ;
+    end;
+  Invalidate;
+end;
+
+function TCustomThemedHexEditor.GetTextColumnEncoding: string;
+begin
+  Result := FTextColumn.Name;
+end;
+
+function TCustomThemedHexEditor.UndoSummary: TArray<THexUndoInfo>;
+var
+  LUndo, LRedo: TArray<TEditCommand>;
+  I, N: Integer;
+
+  procedure Fill(const ACommand: TEditCommand; const AUndone: Boolean);
+  begin
+    Result[N].Kind := ACommand.Kind;
+    Result[N].Offset := ACommand.Offset;
+    Result[N].OldLength := Length(ACommand.OldData);
+    Result[N].NewLength := Length(ACommand.NewData);
+    Result[N].GroupId := ACommand.GroupId;
+    Result[N].Undone := AUndone;
+    Inc(N);
+  end;
+
+begin
+  LUndo := FUndoManager.UndoCommands;
+  LRedo := FUndoManager.RedoCommands;
+  SetLength(Result, Length(LUndo) + Length(LRedo));
+  N := 0;
+  for I := 0 to High(LUndo) do
+    Fill(LUndo[I], False);
+  // the last of the redo stack is the one that was taken back first, it comes next
+  for I := High(LRedo) downto 0 do
+    Fill(LRedo[I], True);
 end;
 
 function TCustomThemedHexEditor.GetTopOffset: Int64;
@@ -2208,6 +2276,7 @@ begin
     if (FActiveMatchIndex >= 0) and (FActiveMatchIndex < FSearchMatches.Count) then
       FRenderContext.ActiveSearchMatch := FSearchMatches[FActiveMatchIndex];
     FRenderContext.FirstVisibleOffset := FTopRow * FOptions.BytesPerRow;
+    FRenderContext.TextColumn := FTextColumn;
     if Length(FColorRanges) > 0 then
       FRenderContext.ColorRanges := VisibleColorRanges(FColorRanges, FRenderContext.FirstVisibleOffset,
         FRenderContext.FirstVisibleOffset + Int64(VisibleRows + 1) * FOptions.BytesPerRow)
