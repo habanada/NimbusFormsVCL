@@ -170,7 +170,13 @@ begin
   AContext.Surface.FillRectangle(ABackColor, AFillBounds);
   AContext.Surface.DrawText(AText, ABounds, LFore, [htfVCenter, htfLeft, htfNoPadding]);
   if ACursor then
-    FCaretRenderer.Render(AContext, ABounds, AAscii);
+  begin
+    if AContext.Focused and (AContext.Selection <> nil) and not AContext.Selection.IsEmpty then
+      // with a selection the cursor is the whole cell, framed like the fill (a frame of one nibble would cut into the text)
+      AContext.Surface.DrawRectangle(AContext.Theme.CaretColor, Rect(AFillBounds.Left, AFillBounds.Top, AFillBounds.Right - 1, AFillBounds.Bottom - 1))
+    else
+      FCaretRenderer.Render(AContext, ABounds, AAscii);
+  end;
 end;
 
 procedure THexCellRenderer.RenderBookmarkGlyph(const AContext: THexRenderContext;
