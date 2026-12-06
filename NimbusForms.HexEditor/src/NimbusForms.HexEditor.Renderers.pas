@@ -152,7 +152,7 @@ begin
     Exit;
   // the text of a byte is two thirds of the cell: the bar sits under the first or the second digit
   LHalf := Max(2, ((ABounds.Right - ABounds.Left) * 2 div 3) div 2);
-  LY := ABounds.Bottom - 4;
+  LY := ABounds.Bottom - 5;
   if AContext.IsHighNibble then
   begin
     AContext.Surface.DrawLine(AContext.Theme.CaretColor, ABounds.Left, LY, ABounds.Left + LHalf - 1, LY);
