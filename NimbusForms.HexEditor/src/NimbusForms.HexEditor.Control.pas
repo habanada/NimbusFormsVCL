@@ -379,6 +379,8 @@ type
     function FindNextFromIntegratedDialog: Boolean;
     function FindPreviousFromIntegratedDialog: Boolean;
     procedure RefreshLayout;
+    // The width that a row needs (offsets, bytes, text column): a host can give the control at least this width
+    property ContentWidth: Integer read AcquireContentWidth;
     function ExportSelectionAsCSharpArray: string;
     function ExportRangeAsCSharpArray(const AOffset: Int64; const ALength: Integer): string;
     procedure CopySelectionAsCSharpArray;
