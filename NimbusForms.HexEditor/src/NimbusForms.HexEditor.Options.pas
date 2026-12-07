@@ -87,7 +87,8 @@ begin
   FHighlightControlByteBackground := True;
   FShowModifiedByteHighlight := True;
   FHighlightLineBreaks := True;
-  FShowSpecialByteLabels := True;
+  // off: bytes without a character are shown as a dot, as hex editors usually do (on: 0, CR, LF ... in wider cells)
+  FShowSpecialByteLabels := False;
   FShowHoverHighlight := True;
   FShowByteToolTip := True;
   FOffsetFormat := hofHex8;
