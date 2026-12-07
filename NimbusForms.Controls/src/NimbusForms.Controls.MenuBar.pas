@@ -1339,7 +1339,7 @@ begin
     tmbikComboBox: LWidth := ScaleValue(110);
   else
     begin
-      LWidth := ScaleValue(FItemPadding.Left + FItemPadding.Right);
+      LWidth := ScaleValue(FItemPadding.Left) + ScaleValue(FItemPadding.Right);
       LHasImage := (AItem.CurrentIconHandle <> 0) and (AItem.DisplayStyle <> tmbdsText);
       LHasText := (AItem.Caption <> '') and (AItem.DisplayStyle <> tmbdsImage);
       if LHasImage then Inc(LWidth, ScaleValue(FImageSize));

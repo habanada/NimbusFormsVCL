@@ -1204,7 +1204,7 @@ begin
   LState := GetState(LPage);
   LText := GetEffectiveTabText(LPage, ATabIndex);
   LTextSize := ACanvas.MeasureText(LText, Font, 0, [ntfSingleLine, ntfNoPrefix]);
-  Result := LTextSize.cx + FTabHeaderHorizontalPadding;
+  Result := LTextSize.cx + Max(FTabHeaderHorizontalPadding, FTextPaddingHorizontal);
   if LState.Pinned then Inc(Result, FIconSize);
   if GetImageIcon(LPage) <> 0 then Inc(Result, FIconSize + NimbusScaleValue(5, CurrentPPI));
   if LState.BadgeText <> '' then

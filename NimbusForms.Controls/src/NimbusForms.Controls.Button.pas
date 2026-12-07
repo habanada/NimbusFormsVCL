@@ -185,6 +185,7 @@ type
     procedure CMDialogChar(var Message: TCMDialogChar); message CM_DIALOGCHAR;
     procedure CMDialogKey(var Message: TCMDialogKey); message CM_DIALOGKEY;
     procedure CMTextChanged(var Message: TMessage); message CM_TEXTCHANGED;
+    procedure CMFontChanged(var Message: TMessage); message CM_FONTCHANGED;
     procedure WMCaptureChanged(var Message: TMessage); message WM_CAPTURECHANGED;
   protected
     procedure StyleModeChanged; override;
@@ -1120,7 +1121,7 @@ function TCustomThemedButton.CanAutoSize(var NewWidth, NewHeight: Integer): Bool
 var
   LCaption: string;
   LSize, LShortcut, LBadge: TSize;
-  LWidth, LHeight: Integer;
+  LWidth, LHeight, LHorizontalPadding, LVerticalPadding: Integer;
   LHasImage: Boolean;
 begin
   Result := True;
@@ -1129,20 +1130,22 @@ begin
   try
     if FLoading and (FLoadingText <> '') then LCaption := FLoadingText else LCaption := Caption;
     if LCaption <> '' then LSize := RenderCanvas.MeasureText(LCaption, Font, 10000, [ntfSingleLine]) else begin LSize.cx := 0; LSize.cy := 0; end;
-    LWidth := ScaleValue(FContentPadding.Left + FContentPadding.Right) + LSize.cx;
-    LHeight := ScaleValue(FContentPadding.Top + FContentPadding.Bottom) + Max(LSize.cy, ScaleValue(FImageSize));
+    LHorizontalPadding := ScaleValue(Max(0, FContentPadding.Left - Ord(StyleMode = stCompact) * 4)) + ScaleValue(Max(0, FContentPadding.Right - Ord(StyleMode = stCompact) * 4));
+    LVerticalPadding := ScaleValue(Max(0, FContentPadding.Top - Ord(StyleMode = stCompact) * 3)) + ScaleValue(Max(0, FContentPadding.Bottom - Ord(StyleMode = stCompact) * 3));
+    LWidth := LHorizontalPadding + LSize.cx;
+    LHeight := LVerticalPadding + Max(LSize.cy, ScaleValue(FImageSize));
     LHasImage := not FLoading and (CurrentIconHandle <> 0) and (FDisplayMode <> tbdmText);
     if LHasImage then
     begin
       if FImagePlacement in [tbimgTop, tbimgBottom] then
       begin
-        LWidth := Max(LWidth, ScaleValue(FContentPadding.Left + FContentPadding.Right + FImageSize));
-        Inc(LHeight, ScaleValue(FImageSize + FImageTextSpacing));
+        LWidth := Max(LWidth, LHorizontalPadding + ScaleValue(FImageSize));
+        Inc(LHeight, ScaleValue(FImageSize) + ScaleValue(FImageTextSpacing));
       end
       else if FImagePlacement <> tbimgOverlay then
-        Inc(LWidth, ScaleValue(FImageSize + FImageTextSpacing));
+        Inc(LWidth, ScaleValue(FImageSize) + ScaleValue(FImageTextSpacing));
     end;
-    if FLoading then Inc(LWidth, ScaleValue(FSpinnerSize + FImageTextSpacing));
+    if FLoading then Inc(LWidth, ScaleValue(FSpinnerSize) + ScaleValue(FImageTextSpacing));
     if FShortcutText <> '' then
     begin
       LShortcut := RenderCanvas.MeasureText(FShortcutText, Font, 10000, [ntfSingleLine, ntfNoPrefix]);
@@ -1154,11 +1157,6 @@ begin
       Inc(LWidth, Max(ScaleValue(FBadgeHeight), LBadge.cx + ScaleValue(FBadgePadding)) + ScaleValue(FImageTextSpacing));
     end;
     if FDropDownMode <> tbddNone then Inc(LWidth, ScaleValue(Max(12, FDropDownWidth - Ord(StyleMode = stCompact) * 6)));
-    if StyleMode = stCompact then
-    begin
-      Dec(LWidth, ScaleValue(8));
-      Dec(LHeight, ScaleValue(6));
-    end;
     LWidth := Max(ScaleValue(24), LWidth);
     LHeight := Max(ScaleValue(24), LHeight);
     if FMinButtonWidth > 0 then LWidth := Max(LWidth, ScaleValue(FMinButtonWidth));
@@ -1255,6 +1253,12 @@ begin
   inherited;
   AdjustSize;
   Invalidate;
+end;
+
+procedure TCustomThemedButton.CMFontChanged(var Message: TMessage);
+begin
+  inherited;
+  if (FContentPadding <> nil) and not (csDestroying in ComponentState) then AdjustSize;
 end;
 
 procedure TCustomThemedButton.WMCaptureChanged(var Message: TMessage);
