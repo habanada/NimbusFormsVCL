@@ -371,6 +371,7 @@ uses
   NimbusForms.HexEditor.RuleEngine in '..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.RuleEngine.pas',
   NimbusForms.HexEditor.Inspector in '..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.Inspector.pas',
   NimbusForms.HexEditor.InspectorControl in '..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.InspectorControl.pas',
+  NimbusForms.HexEditor.TextColumn in '..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.TextColumn.pas',
   NimbusForms.HexEditor.Tooltip in '..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.Tooltip.pas',
   NimbusForms.HexEditor.BookmarkList in '..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.BookmarkList.pas',
   NimbusForms.HexEditor.Export in '..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.Export.pas',

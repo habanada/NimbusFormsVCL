@@ -102,6 +102,7 @@
         <DCCReference Include="..\..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.RuleEngine.pas"/>
         <DCCReference Include="..\..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.Inspector.pas"/>
         <DCCReference Include="..\..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.InspectorControl.pas"/>
+        <DCCReference Include="..\..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.TextColumn.pas"/>
         <DCCReference Include="..\..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.Tooltip.pas"/>
         <DCCReference Include="..\..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.BookmarkList.pas"/>
         <DCCReference Include="..\..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.Export.pas"/>
