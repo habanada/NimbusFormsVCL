@@ -51,6 +51,8 @@ uses
   NimbusForms.Controls.TextBox,
   NimbusForms.Menus.PopupMenu,
   NimbusForms.HexEditor.Types,
+  NimbusForms.HexEditor.Numeric,
+  NimbusForms.HexEditor.TextColumn,
   NimbusForms.HexEditor.Strings,
   NimbusForms.HexEditor.DataSource,
   NimbusForms.HexEditor.FileDataSource,
@@ -107,6 +109,8 @@ type
     FResults: TThemedLabel;
     FFileName: string;
     FBuilding: Boolean;
+    FSearchAlignment: Integer;
+    FSearchAlignmentOffset: Integer;
     FSaveDialog: TSaveDialog;
     FOpenDialog: TOpenDialog;
     function NewAction(const ACaption: string; const ACommand: Integer; const AShortcut: TShortCut = 0): TAction;
@@ -342,6 +346,8 @@ begin
   Command(LMenu, 'Approximate signature search...', 52);
   Command(LMenu, 'Select match by index...', 53);
   Command(LMenu, 'Use integrated find dialog', 55);
+  Command(LMenu, 'Search alignment...', 56);
+  Command(LMenu, 'Find numeric range...', 57);
   LMenu := Menu('&Bookmarks');
   Tool(Command(LMenu, 'Bookmark', 22));
   Command(LMenu, 'Next bookmark', 23);
@@ -365,6 +371,19 @@ begin
   Command(LMenu, 'Inspector', 47);
   Command(LMenu, 'Bookmark list', 48);
   Command(LMenu, 'Open another editor window', 51);
+  Command(LMenu, 'Hexadecimal', 60);
+  Command(LMenu, 'HexII', 61);
+  Command(LMenu, 'Binary', 62);
+  Command(LMenu, 'Decimal', 63);
+  Command(LMenu, 'Float32', 64);
+  Command(LMenu, 'Float64', 65);
+  Command(LMenu, 'Big-endian float display', 66);
+  Command(LMenu, 'Int24 and Int48 inspector rows', 67);
+  Command(LMenu, 'Load character table...', 68);
+  Command(LMenu, 'Standard ASCII table', 69);
+  Command(LMenu, 'Add byte color rule...', 70);
+  Command(LMenu, 'Clear byte color rules', 71);
+  Command(LMenu, 'Custom RGB inspector type', 72);
   LQueryPanel := TThemedPanel.Create(Self);
   LQueryPanel.Parent := Self;
   LQueryPanel.Align := alTop;
@@ -422,6 +441,7 @@ begin
   FEditor.OnRequestFindNext := RequestNext;
   FEditor.OnRequestFindPrevious := RequestPrevious;
   NewSample;
+  FSearchAlignment := 1;
 end;
 
 procedure TAdvancedHexDemo.NewSample;
@@ -572,6 +592,13 @@ var
   LRule: THexSearchRule;
   LPatch: THexPatchFile;
   LWindow: TAdvancedHexForm;
+  LParts: TArray<string>;
+  LNumericType: THexNumericType;
+  LFound: Boolean;
+  LIndex, LMinByte, LMaxByte: Integer;
+  LColor: UInt64;
+  LColorRule: THexByteColorRule;
+  LColumn: THexTextColumn;
 begin
   try
     case TComponent(Sender).Tag of
@@ -708,6 +735,86 @@ begin
           end;
         end;
       55: FEditor.UseIntegratedFindReplaceDialog := not FEditor.UseIntegratedFindReplaceDialog;
+      56:
+        begin
+          LText := IntToStr(FSearchAlignment) + ';' + IntToStr(FSearchAlignmentOffset);
+          if Prompt('Search alignment;remainder (1;0 searches every byte)', LText) then
+          begin
+            LParts := LText.Split([';']);
+            if (Length(LParts) <> 2) or not TryStrToInt(LParts[0], LMinByte) or
+              not TryStrToInt(LParts[1], LMaxByte) or (LMinByte < 1) or (LMaxByte < 0) or (LMaxByte >= LMinByte) then
+              raise EConvertError.Create('Invalid alignment and remainder');
+            FSearchAlignment := LMinByte;
+            FSearchAlignmentOffset := LMaxByte;
+          end;
+        end;
+      57:
+        begin
+          LText := 'Int24;-100;100';
+          if Prompt('Numeric type;minimum;maximum (Int8..UInt64, Float32, Float64)', LText) then
+          begin
+            LParts := LText.Split([';']);
+            if Length(LParts) <> 3 then raise EConvertError.Create('Expected type;minimum;maximum');
+            LFound := False;
+            LNumericType := Low(THexNumericType);
+            for LIndex := Ord(Low(THexNumericType)) to Ord(High(THexNumericType)) do
+              if SameText(LParts[0], HexNumericName(THexNumericType(LIndex))) then
+              begin
+                LNumericType := THexNumericType(LIndex);
+                LFound := True;
+                Break;
+              end;
+            if not LFound then raise EConvertError.Create('Unknown numeric type');
+            LQuery := THexSearchQuery.Create;
+            try
+              LQuery.Mode := hsmNumericRange;
+              LQuery.NumericType := LNumericType;
+              LQuery.MinimumValue := LParts[1];
+              LQuery.MaximumValue := LParts[2];
+              LQuery.Alignment := FSearchAlignment;
+              LQuery.AlignmentOffset := FSearchAlignmentOffset;
+              LQuery.BigEndian := FInspector.BigEndian;
+              LMatches := FEditor.SearchWithProvider('Native', LQuery);
+              try FEditor.SetAdvancedSearchMatches(LMatches); finally LMatches.Free; end;
+            finally LQuery.Free; end;
+          end;
+        end;
+      60..65: FEditor.Options.DataFormat := THexDataFormat(TComponent(Sender).Tag - 60);
+      66: FEditor.Options.DisplayBigEndian := not FEditor.Options.DisplayBigEndian;
+      67: FInspector.Options.ExtendedIntegers := not FInspector.Options.ExtendedIntegers;
+      68:
+        if ChooseOpen('Character tables|*.tbl|All files|*.*', LPath) then
+        begin
+          LColumn := HexTextTableFromText(ExtractFileName(LPath), TFile.ReadAllText(LPath, TEncoding.UTF8));
+          FEditor.SetCustomTextTable(LColumn.Name, LColumn.Table);
+        end;
+      69: FEditor.TextColumnEncoding := 'ASCII';
+      70:
+        begin
+          LText := '00;1F';
+          if not Prompt('Byte range (hex minimum;maximum)', LText) then Exit;
+          LParts := LText.Split([';']);
+          if (Length(LParts) <> 2) or not TryStrToInt('$' + LParts[0], LMinByte) or
+            not TryStrToInt('$' + LParts[1], LMaxByte) or (LMinByte < 0) or (LMaxByte > 255) or (LMinByte > LMaxByte) then
+            raise EConvertError.Create('Invalid byte range');
+          LText := '304860';
+          if not Prompt('Background color (hex RRGGBB)', LText) then Exit;
+          if not TryStrToUInt64('$' + LText, LColor) or (LColor > $FFFFFF) then raise EConvertError.Create('Invalid RGB color');
+          LColorRule := FEditor.Options.ColorRules.Add;
+          LColorRule.Minimum := Byte(LMinByte);
+          LColorRule.Maximum := Byte(LMaxByte);
+          LColorRule.Background := ThemeColor(255, Byte((LColor shr 16) and $FF), Byte((LColor shr 8) and $FF), Byte(LColor and $FF));
+          LColorRule.UseBackground := True;
+          LColorRule.Apply;
+        end;
+      71: FEditor.Options.ColorRules.Clear;
+      72:
+        if not FInspector.Options.RemoveType('RGB') then
+          FInspector.Options.RegisterType('RGB', 3,
+            function(const ABytes: TBytes; const ABigEndian: Boolean): string
+            begin
+              Result := Format('#%.2x%.2x%.2x', [ABytes[0], ABytes[1], ABytes[2]]);
+            end);
       40:
         begin
           LQuery := THexSearchQuery.Create;
@@ -715,6 +822,8 @@ begin
             LQuery.Text := FQuery.Text;
             LQuery.EncodingName := FEditor.EncodingName;
             LQuery.MaxResults := 0;
+            LQuery.Alignment := FSearchAlignment;
+            LQuery.AlignmentOffset := FSearchAlignmentOffset;
             case FSearchMode.ItemIndex of
               0: LQuery.Mode := hsmHex;
               1: LQuery.Mode := hsmText;
@@ -785,6 +894,10 @@ begin
     if LAction.Tag = 46 then LAction.Checked := FEditor.Options.ShowGridLines;
     if LAction.Tag = 47 then LAction.Checked := FInspector.Visible;
     if LAction.Tag = 48 then LAction.Checked := FBookmarks.Visible;
+    if LAction.Tag in [60..65] then LAction.Checked := Ord(FEditor.Options.DataFormat) = LAction.Tag - 60;
+    if LAction.Tag = 66 then LAction.Checked := FEditor.Options.DisplayBigEndian;
+    if LAction.Tag = 67 then LAction.Checked := FInspector.Options.ExtendedIntegers;
+    if LAction.Tag = 72 then LAction.Checked := FInspector.Options.HasType('RGB');
   end;
 end;
 

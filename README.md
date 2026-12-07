@@ -19,7 +19,7 @@ by component.
 | `NimbusForms.Controls/renderers/skia` | Optional Skia CodeEditor renderer library |
 | `NimbusForms.Theming` | Shared theme, palette and form support |
 | `NimbusForms.Grid` | Grid subsystem |
-| `NimbusForms.HexEditor` | Hex editor subsystem |
+| `NimbusForms.HexEditor` | [Hex editor subsystem and optional views](NimbusForms.HexEditor/README.md) |
 | `NativePattern/src` | NativePattern search library |
 | `NimbusForms.Demo/Projects` | Separate demo projects and shared demo units |
 | `NimbusForms.Demo/NimbusFormsDemo.dpr` | Combined demo |

@@ -7,7 +7,7 @@ uses
   NimbusForms.HexEditor.Control, NimbusForms.HexEditor.DataSource, NimbusForms.HexEditor.Document,
   NimbusForms.HexEditor.Session, NimbusForms.HexEditor.Search, NimbusForms.HexEditor.SearchProviders,
   NimbusForms.HexEditor.Encoding, NimbusForms.HexEditor.Undo, NimbusForms.HexEditor.Types,
-  NimbusForms.HexEditor.Bookmarks, NimbusForms.Theming.Types;
+  NimbusForms.HexEditor.Bookmarks, NimbusForms.Theming.Types, HexBatch1Checks;
 
 type
   TTestHexEditor = class(TThemedHexEditor)
@@ -323,6 +323,7 @@ begin
     TestReplace;
     TestEventsAndNavigation;
     TestSave;
+    RunHexBatch1Checks;
     Writeln('Hex feature tests passed');
   except
     on E: Exception do

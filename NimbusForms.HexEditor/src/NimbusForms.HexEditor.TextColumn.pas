@@ -12,7 +12,7 @@ uses
   SysUtils;
 
 type
-  THexTextColumnMode = (tcmAscii, tcmTable, tcmUtf8, tcmUtf16LE, tcmUtf16BE);
+  THexTextColumnMode = (tcmAscii, tcmTable, tcmUtf8, tcmUtf16LE, tcmUtf16BE, tcmCustom);
 
   THexTextColumn = record
     Mode: THexTextColumnMode;
@@ -29,12 +29,111 @@ function HexTextColumnTitle(const AName: string): string;
 
 // The column for a name (not case sensitive); an unknown name gives ASCII
 function HexTextColumnFor(const AName: string): THexTextColumn;
+function HexCustomTextColumn(const AName: string; const ATable: TArray<string>): THexTextColumn;
+function HexTextTableFromText(const AName, AText: string): THexTextColumn;
+function HexCustomTextByte(const AColumn: THexTextColumn; const AText: string; out AByte: Byte): Boolean;
+function HexTableDecode(const AColumn: THexTextColumn; const ABytes: TBytes): string;
+function HexTableEncode(const AColumn: THexTextColumn; const AText: string): TBytes;
 
 // The text of the cell of the byte at AIndex of a row of ACount bytes (AOffset is the offset of that byte in the data). True if the cell shows another text than the usual
 // one, which is then in AText.
 function HexTextColumnCell(const AColumn: THexTextColumn; const ARow: TBytes; const AIndex, ACount: Integer; const AOffset: Int64; out AText: string): Boolean;
 
 implementation
+
+function HexTableDecode(const AColumn: THexTextColumn; const ABytes: TBytes): string;
+var Builder: TStringBuilder; Value: Byte;
+begin
+  if (AColumn.Mode <> tcmCustom) or (Length(AColumn.Table) <> 256) then
+    raise EArgumentException.Create('A custom character table is required');
+  Builder := TStringBuilder.Create;
+  try
+    for Value in ABytes do
+      if AColumn.Table[Value] = '' then Builder.Append('.') else Builder.Append(AColumn.Table[Value]);
+    Result := Builder.ToString;
+  finally Builder.Free; end;
+end;
+
+function HexTableEncode(const AColumn: THexTextColumn; const AText: string): TBytes;
+var Position, Count, I, Best, BestLength, N: Integer; Duplicate: Boolean;
+begin
+  if (AColumn.Mode <> tcmCustom) or (Length(AColumn.Table) <> 256) then
+    raise EArgumentException.Create('A custom character table is required');
+  SetLength(Result, Length(AText));
+  Position := 1;
+  Count := 0;
+  while Position <= Length(AText) do
+  begin
+    Best := -1; BestLength := 0; Duplicate := False;
+    for I := 0 to 255 do
+    begin
+      N := Length(AColumn.Table[I]);
+      if (N > 0) and (N >= BestLength) and (Copy(AText, Position, N) = AColumn.Table[I]) then
+      begin
+        if N = BestLength then Duplicate := True
+        else begin Best := I; BestLength := N; Duplicate := False; end;
+      end;
+    end;
+    if (Best < 0) or Duplicate then raise EConvertError.CreateFmt('No unique table mapping at text position %d', [Position]);
+    Result[Count] := Byte(Best);
+    Inc(Count);
+    Inc(Position, BestLength);
+  end;
+  SetLength(Result, Count);
+end;
+
+function HexTextTableFromText(const AName, AText: string): THexTextColumn;
+var Lines: TArray<string>; Table: TArray<string>; Seen: array[0..255] of Boolean;
+  Line: string; Value, I: Integer;
+begin
+  SetLength(Table, 256);
+  FillChar(Seen, SizeOf(Seen), 0);
+  Lines := StringReplace(AText, #13, '', [rfReplaceAll]).Split([#10]);
+  for Line in Lines do
+  begin
+    if (Trim(Line) = '') or Trim(Line).StartsWith('#') or Trim(Line).StartsWith(';') then Continue;
+    if (Length(Line) < 3) or (Line[3] <> '=') then raise EConvertError.Create('Expected a two-digit byte followed by = and text');
+    for I := 1 to 2 do
+      if not CharInSet(Line[I], ['0'..'9', 'a'..'f', 'A'..'F']) then raise EConvertError.Create('Invalid table byte');
+    Value := StrToInt('$' + Copy(Line, 1, 2));
+    if Seen[Value] then raise EConvertError.Create('Duplicate table byte');
+    Seen[Value] := True;
+    Table[Value] := Copy(Line, 4, MaxInt);
+  end;
+  Result := HexCustomTextColumn(AName, Table);
+end;
+
+function HexCustomTextColumn(const AName: string; const ATable: TArray<string>): THexTextColumn;
+var S: string; I: Integer;
+begin
+  if Trim(AName) = '' then raise EArgumentException.Create('A table name is required');
+  if Length(ATable) <> 256 then raise EArgumentException.Create('A character table requires exactly 256 entries');
+  for S in ATable do
+  begin
+    if Length(S) > 16 then raise EArgumentException.Create('A table entry must not exceed 16 UTF-16 code units');
+    for I := 1 to Length(S) do
+      if (Ord(S[I]) < 32) or ((Ord(S[I]) >= 127) and (Ord(S[I]) <= 159)) then
+        raise EArgumentException.Create('A table entry must contain printable text');
+  end;
+  Result.Mode := tcmCustom;
+  Result.Name := AName;
+  Result.Table := Copy(ATable);
+end;
+
+function HexCustomTextByte(const AColumn: THexTextColumn; const AText: string; out AByte: Byte): Boolean;
+var I: Integer;
+begin
+  AByte := 0;
+  Result := False;
+  if (AColumn.Mode <> tcmCustom) or (AText = '') then Exit;
+  for I := 0 to High(AColumn.Table) do
+    if AColumn.Table[I] = AText then
+    begin
+      if Result then Exit(False);
+      AByte := Byte(I);
+      Result := True;
+    end;
+end;
 
 const
   Dot = '.';
@@ -272,6 +371,13 @@ begin
   if (AIndex < 0) or (AIndex >= ACount) or (AIndex >= Length(ARow)) then
     Exit;
   case AColumn.Mode of
+    tcmCustom:
+      if Length(AColumn.Table) = 256 then
+      begin
+        AText := AColumn.Table[ARow[AIndex]];
+        if AText = '' then AText := Dot;
+        Result := True;
+      end;
     tcmTable:
       if (ARow[AIndex] >= 128) and (Length(AColumn.Table) = 256) then
       begin

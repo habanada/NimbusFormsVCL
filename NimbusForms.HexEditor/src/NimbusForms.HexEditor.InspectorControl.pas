@@ -29,9 +29,12 @@ type
     FDataSource: IHexDataSource;
     FOffset: Int64;
     FBigEndian: Boolean;
+    FOptions: THexInspectorOptions;
     FHoverRow: Integer;
+    FTopRow: Integer;
     FNameColumnWidth: Integer;
     FShowHeader: Boolean;
+    procedure OptionsChanged(Sender: TObject);
     function HeaderHeight: Integer;
     function RowHeight: Integer;
     function RowAt(const AY: Integer): Integer;
@@ -46,6 +49,7 @@ type
     procedure Paint; override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    function DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean; override;
     property NameColumnWidth: Integer read FNameColumnWidth write FNameColumnWidth;
     property ShowHeader: Boolean read FShowHeader write FShowHeader;
   public
@@ -55,6 +59,7 @@ type
     procedure ShowOffset(const ADataSource: IHexDataSource; const AOffset: Int64);
     procedure Clear;
     property BigEndian: Boolean read FBigEndian write SetBigEndian;
+    property Options: THexInspectorOptions read FOptions;
   end;
 
   TThemedHexInspector = class(TCustomThemedHexInspector)
@@ -85,6 +90,8 @@ const
 constructor TCustomThemedHexInspector.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
+  FOptions := THexInspectorOptions.Create;
+  FOptions.OnChange := OptionsChanged;
   ControlStyle := [csCaptureMouse, csClickEvents, csOpaque];
   Width := 220;
   Height := 320;
@@ -118,6 +125,7 @@ begin
   if FRenderSurface <> nil then FRenderSurface.EndRender;
   FRenderSurface := nil;
   FTheme.Free;
+  FOptions.Free;
   inherited Destroy;
 end;
 
@@ -150,7 +158,14 @@ begin
   if (FDataSource = nil) or (FOffset < 0) then
     SetLength(FRows, 0)
   else
-    FRows := THexDataInspector.Inspect(FDataSource, FOffset, FBigEndian);
+    FRows := THexDataInspector.Inspect(FDataSource, FOffset, FBigEndian, FOptions);
+  FTopRow := EnsureRange(FTopRow, 0, Max(0, Length(FRows) - Max(1, (Height - HeaderHeight) div RowHeight)));
+end;
+
+procedure TCustomThemedHexInspector.OptionsChanged(Sender: TObject);
+begin
+  Rebuild;
+  Invalidate;
 end;
 
 procedure TCustomThemedHexInspector.SetBigEndian(const AValue: Boolean);
@@ -179,7 +194,7 @@ function TCustomThemedHexInspector.RowAt(const AY: Integer): Integer;
 begin
   if AY < HeaderHeight then
     Exit(-1);
-  Result := (AY - HeaderHeight) div RowHeight;
+  Result := FTopRow + (AY - HeaderHeight) div RowHeight;
   if (Result < 0) or (Result >= Length(FRows)) then
     Result := -1;
 end;
@@ -219,9 +234,9 @@ begin
         FRenderSurface.DrawText(CEndianLittle, LToggle, FTheme.HeaderForeColor, [htfVCenter, htfHCenter, htfNoPadding]);
     end;
 
-    for I := 0 to High(FRows) do
+    for I := FTopRow to Min(High(FRows), FTopRow + Max(0, (ClientHeight - HeaderHeight) div RowHeight)) do
     begin
-      LY := HeaderHeight + I * RowHeight;
+      LY := HeaderHeight + (I - FTopRow) * RowHeight;
       LRowRect := Rect(0, LY, ClientWidth, LY + RowHeight);
       if I = FHoverRow then
         LBack := FTheme.CursorRowBackColor
@@ -274,6 +289,22 @@ begin
     FHoverRow := -1;
     Invalidate;
   end;
+end;
+
+function TCustomThemedHexInspector.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean;
+var NewTop, Step: Integer;
+begin
+  Step := 0;
+  if WheelDelta > 0 then Step := -3 else if WheelDelta < 0 then Step := 3;
+  NewTop := EnsureRange(FTopRow + Step, 0, Max(0, Length(FRows) - Max(1, (ClientHeight - HeaderHeight) div RowHeight)));
+  Result := NewTop <> FTopRow;
+  if Result then
+  begin
+    FTopRow := NewTop;
+    FHoverRow := -1;
+    Invalidate;
+  end
+  else Result := inherited DoMouseWheel(Shift, WheelDelta, MousePos);
 end;
 
 procedure TCustomThemedHexInspector.WMEraseBkgnd(var Message: TWMEraseBkgnd);

@@ -370,6 +370,7 @@ contains
   NimbusForms.Rendering.DateRange in '..\src\NimbusForms.Rendering.DateRange.pas',
   NimbusForms.Rendering.PopupMenu in '..\src\NimbusForms.Rendering.PopupMenu.pas',
   NimbusForms.HexEditor.Types in '..\..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.Types.pas',
+  NimbusForms.HexEditor.Numeric in '..\..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.Numeric.pas',
   NimbusForms.HexEditor.Strings in '..\..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.Strings.pas',
   NimbusForms.HexEditor.DataSource in '..\..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.DataSource.pas',
   NimbusForms.HexEditor.FileDataSource in '..\..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.FileDataSource.pas',

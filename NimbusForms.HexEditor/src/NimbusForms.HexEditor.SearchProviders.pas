@@ -4,10 +4,10 @@ interface
 
 uses
   System.SysUtils, System.Generics.Collections, NimbusForms.HexEditor.DataSource,
-  NimbusForms.HexEditor.Search;
+  NimbusForms.HexEditor.Search, NimbusForms.HexEditor.Numeric;
 
 type
-  THexSearchMode = (hsmText, hsmHex, hsmPattern, hsmApproximate, hsmProvider);
+  THexSearchMode = (hsmText, hsmHex, hsmPattern, hsmApproximate, hsmProvider, hsmNumericRange);
 
   THexSearchQuery = class
   public
@@ -23,6 +23,12 @@ type
     MaxHammingDistance: Integer;
     Encoding: TEncoding;
     EncodingName: string;
+    Alignment: Integer;
+    AlignmentOffset: Integer;
+    NumericType: THexNumericType;
+    MinimumValue: string;
+    MaximumValue: string;
+    BigEndian: Boolean;
     constructor Create;
     function Clone: THexSearchQuery;
   end;
@@ -67,6 +73,7 @@ begin
   CaseSensitive := True;
   MaxResults := 256;
   Encoding := TEncoding.UTF8;
+  Alignment := 1;
 end;
 
 function THexSearchQuery.Clone: THexSearchQuery;
@@ -87,6 +94,12 @@ begin
   Result.MaxHammingDistance := MaxHammingDistance;
   Result.Encoding := Encoding;
   Result.EncodingName := EncodingName;
+  Result.Alignment := Alignment;
+  Result.AlignmentOffset := AlignmentOffset;
+  Result.NumericType := NumericType;
+  Result.MinimumValue := MinimumValue;
+  Result.MaximumValue := MaximumValue;
+  Result.BigEndian := BigEndian;
 end;
 
 constructor THexSearchProviderCollection.Create;
@@ -146,6 +159,59 @@ begin
   if not ACaseSensitive and (Result >= Ord('A')) and (Result <= Ord('Z')) then Inc(Result, 32);
 end;
 
+function SearchNumeric(const ASource: IHexDataSource; const AQuery: THexSearchQuery): TObjectList<THexSearchMatch>;
+const ChunkSize = 65536;
+var LowerValue, UpperValue, Value: THexNumericValue;
+  Position, Limit: Int64; N, Owned, Wanted, Done, Got, I: Integer;
+  Buffer, Chunk: TBytes;
+begin
+  if not HexParseNumber(AQuery.MinimumValue, AQuery.NumericType, LowerValue) or
+    not HexParseNumber(AQuery.MaximumValue, AQuery.NumericType, UpperValue) then
+    raise EArgumentException.Create('Invalid numeric range bounds');
+  if HexCompareNumber(LowerValue, UpperValue, AQuery.NumericType) > 0 then
+    raise EArgumentException.Create('MinimumValue must not exceed MaximumValue');
+  Result := TObjectList<THexSearchMatch>.Create(True);
+  try
+    if ASource = nil then Exit;
+    N := HexNumericSize(AQuery.NumericType);
+    Position := Min(AQuery.StartOffset, ASource.Length);
+    Limit := ASource.Length;
+    if AQuery.EndOffset >= 0 then Limit := Min(Limit, AQuery.EndOffset);
+    while Limit - Position >= N do
+    begin
+      Owned := Integer(Min(Int64(ChunkSize), Limit - Position - N + 1));
+      Wanted := Owned + N - 1;
+      SetLength(Buffer, Wanted);
+      Done := 0;
+      while Done < Wanted do
+      begin
+        SetLength(Chunk, Wanted - Done);
+        Got := ASource.Read(Position + Done, Chunk, Wanted - Done);
+        if (Got <= 0) or (Got > Wanted - Done) or (Length(Chunk) < Got) then
+          raise EReadError.Create('Incomplete numeric search block');
+        Move(Chunk[0], Buffer[Done], Got);
+        Inc(Done, Got);
+      end;
+      for I := 0 to Owned - 1 do
+        if ((Position + I) mod AQuery.Alignment = AQuery.AlignmentOffset) and
+          HexDecodeNumber(Buffer, I, AQuery.NumericType, AQuery.BigEndian, Value) then
+        begin
+          if HexNumericFloat(AQuery.NumericType) and (IsNan(Value.FloatValue) or IsInfinite(Value.FloatValue)) then Continue;
+          if (HexCompareNumber(Value, LowerValue, AQuery.NumericType) >= 0) and
+            (HexCompareNumber(Value, UpperValue, AQuery.NumericType) <= 0) then
+          begin
+            Result.Add(THexSearchMatch.Create(Position + I, N));
+            if (AQuery.MaxResults > 0) and (Result.Count >= AQuery.MaxResults) then Exit;
+          end;
+        end;
+      Inc(Position, Owned);
+    end;
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
 function THexNativeSearchProvider.Search(const ASource: IHexDataSource;
   const AQuery: THexSearchQuery): TObjectList<THexSearchMatch>;
 const
@@ -165,12 +231,17 @@ begin
   if AQuery = nil then raise EArgumentNilException.Create('AQuery');
   if AQuery.StartOffset < 0 then raise EArgumentOutOfRangeException.Create('StartOffset');
   if AQuery.MaxHammingDistance < 0 then raise EArgumentOutOfRangeException.Create('MaxHammingDistance');
+  if AQuery.Alignment < 1 then raise EArgumentOutOfRangeException.Create('Alignment');
+  if (AQuery.AlignmentOffset < 0) or (AQuery.AlignmentOffset >= AQuery.Alignment) then
+    raise EArgumentOutOfRangeException.Create('AlignmentOffset');
+  if AQuery.Mode = hsmNumericRange then Exit(SearchNumeric(ASource, AQuery));
   if AQuery.Mode = hsmPattern then
   begin
     LPattern := THexPatternParser.Parse(AQuery.Text);
     try
       if AQuery.MaxHammingDistance > 0 then LPattern.MaxHammingDistance := AQuery.MaxHammingDistance;
-      Exit(THexPatternSearch.Search(ASource, LPattern, AQuery.StartOffset, AQuery.EndOffset, AQuery.MaxResults));
+      Exit(THexPatternSearch.Search(ASource, LPattern, AQuery.StartOffset, AQuery.EndOffset, AQuery.MaxResults,
+        AQuery.Alignment, AQuery.AlignmentOffset));
     finally
       LPattern.Free;
     end;
@@ -229,7 +300,8 @@ begin
       begin
         LNativeMatches := TPatternSearch.FindAll(LBuffer, LPatterns[0]);
         for LNativeMatch in LNativeMatches do
-          if LNativeMatch.Offset < LOwned then
+          if (LNativeMatch.Offset < LOwned) and
+            ((LPosition + LNativeMatch.Offset) mod AQuery.Alignment = AQuery.AlignmentOffset) then
           begin
             Result.Add(THexSearchMatch.Create(LPosition + LNativeMatch.Offset, Length(LPatterns[0])));
             if (AQuery.MaxResults > 0) and (Result.Count >= AQuery.MaxResults) then Exit;
@@ -237,7 +309,8 @@ begin
       end
       else for I := 0 to LOwned - 1 do
         for J := 0 to High(LPatterns) do
-          if Length(LPatterns[J]) <= LRead - I then
+          if (Length(LPatterns[J]) <= LRead - I) and
+            ((LPosition + I) mod AQuery.Alignment = AQuery.AlignmentOffset) then
           begin
             LMismatches := 0;
             for K := 0 to High(LPatterns[J]) do

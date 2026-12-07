@@ -155,6 +155,7 @@ type
     FShowVerticalScrollBar: Boolean;
     FColorRanges: TArray<THexColorRange>;
     FTextColumn: THexTextColumn;
+    FInspectorOptions: THexInspectorOptions;
     FTooltipTimer: TTimer;
     FTooltipControl: TThemedHexTooltip;
     FTooltipOffset: Int64;
@@ -178,6 +179,7 @@ type
     FOnRequestGotoOffset: TNotifyEvent;
     FUseIntegratedFindReplaceDialog: Boolean;
     procedure SetUseIntegratedFindReplaceDialog(const AValue: Boolean);
+    procedure OptionsChanged(Sender: TObject);
     procedure SetShowVerticalScrollBar(const AValue: Boolean);
     procedure SetTextColumnEncoding(const AValue: string);
     function GetTextColumnEncoding: string;
@@ -306,6 +308,7 @@ type
     procedure ScrollToOffset(const AOffset: Int64);
     // Tints parts of the bytes (see THexColorRange); an empty list takes the tint away
     procedure SetColorRanges(const ARanges: TArray<THexColorRange>);
+    procedure SetCustomTextTable(const AName: string; const ATable: TArray<string>);
     // The history of the changes: what was done, oldest first, then what was taken back (the next one that Redo does is the last of the list). No bytes are copied.
     function UndoSummary: TArray<THexUndoInfo>;
     // the search of the dialog goes on (the last search of the integrated dialog)
@@ -403,6 +406,7 @@ type
     function ExportRangeAsSqlVarBinary(const AOffset: Int64; const ALength: Integer): string;
     procedure CopySelectionAsSqlVarBinary;
     property Options: THexEditorOptions read FOptions;
+    property InspectorOptions: THexInspectorOptions read FInspectorOptions;
     property DataLength: Int64 read GetDataLength;
     property Modified: Boolean read GetModified;
     property SelectedBytes: TBytes read GetSelectedBytes;
@@ -518,6 +522,7 @@ begin
   FSearchProviders := THexSearchProviderCollection.Create;
   FTextEncoding := THexTextEncoding.Create;
   FTextColumn := HexTextColumnFor('ASCII');
+  FInspectorOptions := THexInspectorOptions.Create;
   FUseIntegratedFindReplaceDialog := True;
   FEncodingName := 'UTF-8';
   ControlStyle := [csCaptureMouse, csClickEvents, csDoubleClicks, csOpaque];
@@ -563,6 +568,7 @@ begin
   Font.Name := 'Consolas';
   Font.Size := 10;
 
+  FOptions.OnChange := OptionsChanged;
   ThemeManager.RegisterAware(Self);
 end;
 
@@ -583,6 +589,7 @@ begin
   FreeAndNil(FFindDialog);
   FSearchProviders.Free;
   FTextEncoding.Free;
+  FInspectorOptions.Free;
   ThemeManager.UnregisterAware(Self);
   if FTooltipControl <> nil then
     FTooltipControl.Free;
@@ -702,6 +709,7 @@ begin
   FMeasureSurface.SetFont(Font);
   FMeasureContext.Surface := FMeasureSurface;
   FMeasureContext.Options := FOptions;
+  FMeasureContext.TextColumn := FTextColumn;
   FMeasureContext.Theme := FTheme;
   FMeasureContext.DataSource := FDataSource;
   FMeasureContext.Bounds := ContentRect;
@@ -837,6 +845,17 @@ begin
   Invalidate;
 end;
 
+procedure TCustomThemedHexEditor.OptionsChanged(Sender: TObject);
+begin
+  if not (csDestroying in ComponentState) then RefreshLayout;
+end;
+
+procedure TCustomThemedHexEditor.SetCustomTextTable(const AName: string; const ATable: TArray<string>);
+begin
+  FTextColumn := HexCustomTextColumn(AName, ATable);
+  RefreshLayout;
+end;
+
 // the ranges that touch the bytes on the screen, the largest first (at most 1500)
 function VisibleColorRanges(const ARanges: TArray<THexColorRange>; const AFirst, ALast: Int64): TArray<THexColorRange>;
 var
@@ -898,7 +917,7 @@ begin
       on EArgumentException do
         ;
     end;
-  Invalidate;
+  RefreshLayout;
 end;
 
 function TCustomThemedHexEditor.GetTextColumnEncoding: string;
@@ -2059,6 +2078,12 @@ begin
     Exit;
   if FActiveEditArea = hhaAsciiCell then
   begin
+    if FTextColumn.Mode = tcmCustom then
+    begin
+      if HexCustomTextByte(FTextColumn, Key, LDigit) then InputAsciiByte(LDigit);
+      Key := #0;
+      Exit;
+    end;
     if Ord(Key) >= 32 then
     begin
       InputAsciiByte(Byte(Ord(Key)));
@@ -2128,7 +2153,9 @@ begin
   begin
     LText := Clipboard.AsText;
     if LText = '' then Exit;
-    if not THexSearchService.TryParseHexBytes(LText, LBytes) then LBytes := FTextEncoding.GetBytes(LText);
+    if (FTextColumn.Mode = tcmCustom) and (FActiveEditArea = hhaAsciiCell) then
+      LBytes := HexTableEncode(FTextColumn, LText)
+    else if not THexSearchService.TryParseHexBytes(LText, LBytes) then LBytes := FTextEncoding.GetBytes(LText);
   end;
   if Length(LBytes) = 0 then Exit;
   LOffset := Max(Int64(0), FCursorOffset);
@@ -2598,7 +2625,9 @@ end;
 
 procedure TCustomThemedHexEditor.CopyAsciiSelection;
 begin
-  if not FSelection.IsEmpty then Clipboard.AsText := FTextEncoding.GetString(SelectedBytes);
+  if not FSelection.IsEmpty then
+    if FTextColumn.Mode = tcmCustom then Clipboard.AsText := HexTableDecode(FTextColumn, SelectedBytes)
+    else Clipboard.AsText := FTextEncoding.GetString(SelectedBytes);
 end;
 
 procedure TCustomThemedHexEditor.PasteInsert;
@@ -2633,7 +2662,9 @@ var
 begin
   if not TryReadBytes(AOffset, ALength, LBytes) then raise EArgumentOutOfRangeException.Create('Export range');
   if SameText(AFormat, 'hex') then Result := THexExporter.ToPlainHex(LBytes)
-  else if SameText(AFormat, 'ascii') then Result := FTextEncoding.GetString(LBytes)
+  else if SameText(AFormat, 'ascii') then
+    if FTextColumn.Mode = tcmCustom then Result := HexTableDecode(FTextColumn, LBytes)
+    else Result := FTextEncoding.GetString(LBytes)
   else if SameText(AFormat, 'base64') then Result := THexExporter.ToBase64(LBytes)
   else if SameText(AFormat, 'csharp') then Result := THexExporter.ToCSharpArray(LBytes)
   else if SameText(AFormat, 'csharp-readonly') then Result := THexExporter.ToCSharpReadOnlyArray(LBytes)
@@ -2760,7 +2791,7 @@ var
 begin
   LOffset := FCursorOffset;
   if not FSelection.IsEmpty then LOffset := FSelection.Start;
-  Result := THexDataInspector.Inspect(FDataSource, LOffset, ABigEndian);
+  Result := THexDataInspector.Inspect(FDataSource, LOffset, ABigEndian, FInspectorOptions);
 end;
 
 function TCustomThemedHexEditor.SearchWithProvider(const AName: string;
