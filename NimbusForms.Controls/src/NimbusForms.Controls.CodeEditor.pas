@@ -178,6 +178,7 @@ type
     procedure CreateWnd; override;
     procedure DestroyWnd; override;
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
     procedure Resize; override;
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
@@ -344,12 +345,17 @@ type
 
 implementation
 
-uses Winapi.Imm, System.Math, System.Character, System.IOUtils, Vcl.Clipbrd, Vcl.Forms,
+uses Winapi.oleacc, Winapi.Imm, System.Math, System.Character, System.IOUtils, Vcl.Clipbrd, Vcl.Forms,
   NimbusForms.Controls.DropdownList,
   NimbusForms.Rendering.Types, NimbusForms.Rendering.IDEScrollBar,
   NimbusForms.Controls.LogViewer.Encoding, NimbusForms.Controls.CodeEditor.Unicode;
 
 type TCodeDropdownListAccess = class(TThemedDropdownList);
+
+function TCustomThemedCodeEditor.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_DOCUMENT;
+end;
 
 constructor TCustomThemedCodeEditor.Create(AOwner: TComponent);
 begin

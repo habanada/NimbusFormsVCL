@@ -75,6 +75,7 @@
         <DCCReference Include="vcl.dcp"/>
         <DCCReference Include="..\NimbusForms.Theming\src\NimbusForms.Theming.Types.pas"/>
         <DCCReference Include="..\NimbusForms.Theming\src\NimbusForms.Theming.Palette.pas"/>
+        <DCCReference Include="..\NimbusForms.Theming\src\NimbusForms.Theming.Accessibility.pas"/>
         <DCCReference Include="..\NimbusForms.Theming\src\NimbusForms.Theming.Strings.pas"/>
         <DCCReference Include="..\NimbusForms.Theming\src\NimbusForms.Theming.WinVersion.pas"/>
         <DCCReference Include="..\NimbusForms.Theming\src\NimbusForms.Theming.Win32.pas"/>
@@ -111,6 +112,7 @@
         <DCCReference Include="..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.Patch.pas"/>
         <DCCReference Include="..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.Inspector.pas"/>
         <DCCReference Include="..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.InspectorControl.pas"/>
+        <DCCReference Include="..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.TextColumn.pas"/>
         <DCCReference Include="..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.Tooltip.pas"/>
         <DCCReference Include="..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.BookmarkList.pas"/>
         <DCCReference Include="..\NimbusForms.HexEditor\src\NimbusForms.HexEditor.Options.pas"/>

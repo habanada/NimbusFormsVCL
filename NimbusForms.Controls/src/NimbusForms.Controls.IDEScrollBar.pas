@@ -68,6 +68,7 @@ type
     function MarkerAt(const X, Y: Integer): TThemedIDEScrollBarMarker;
   protected
     procedure RenderOverlay(const ACanvas: INimbusRenderCanvas; const AContext: TNimbusScrollBarRenderContext); override;
+    procedure RenderTopLayer(const ACanvas: INimbusRenderCanvas; const AContext: TNimbusScrollBarRenderContext); override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
   public
@@ -254,13 +255,25 @@ begin
     TThemedIDEScrollBarRenderer.DrawMarker(ACanvas, AContext, FMarkers[I].Geometry, ScaleValue(FMarkerWidth));
 end;
 
+// the thumb is pulled on top of the markers, never behind them
+procedure TThemedIDEScrollBar.RenderTopLayer(const ACanvas: INimbusRenderCanvas; const AContext: TNimbusScrollBarRenderContext);
+begin
+  TThemedScrollBarRenderer.RenderThumb(ACanvas, AContext);
+end;
+
 procedure TThemedIDEScrollBar.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   LMarker: TThemedIDEScrollBarMarker;
+  LPart: TNimbusScrollBarPart;
 begin
   if (Button = mbLeft) and Enabled then
   begin
-    LMarker := MarkerAt(X, Y);
+    // the thumb and the buttons come first: a marker under the thumb must not take the click (the thumb could not be grabbed there)
+    LPart := TThemedScrollBarRenderer.HitTest(BuildRenderContext, Point(X, Y));
+    if LPart in [nsbpThumb, nsbpDecreaseButton, nsbpIncreaseButton] then
+      LMarker := nil
+    else
+      LMarker := MarkerAt(X, Y);
     if LMarker <> nil then
     begin
       inherited MouseDown(mbRight, Shift, X, Y);

@@ -305,6 +305,7 @@ type
     procedure CMMouseLeave(var M: TMessage); message CM_MOUSELEAVE;
     procedure CMCancelMode(var M: TCMCancelMode); message CM_CANCELMODE;
   protected
+    function GetAccessibleRole: Integer; override;
     procedure StyleModeChanged; override;
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
@@ -527,6 +528,7 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   NimbusForms.Rendering.IdeDateRange, NimbusForms.Rendering.Types,
   NimbusForms.Theming.Palette, NimbusForms.Rendering.Canvas;
 
@@ -1533,6 +1535,11 @@ procedure TIdeDateRangePopup.Deactivate;
 begin
   inherited;
   Hide;
+end;
+
+function TCustomThemedIdeDateRangePicker.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_COMBOBOX;
 end;
 
 constructor TCustomThemedIdeDateRangePicker.Create(AOwner: TComponent);

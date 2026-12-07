@@ -36,7 +36,7 @@ implementation
 
 uses
   Winapi.Windows, System.UITypes, Vcl.Graphics, Vcl.StdCtrls, NimbusForms.Theming.Types, NimbusForms.Theming.Manager,
-  NimbusForms.Controls.Panel, NimbusForms.HexEditor.SearchService;
+  NimbusForms.Controls.Panel, NimbusForms.HexEditor.SearchService, NimbusForms.HexEditor.Export;
 
 constructor TThemedHexFindReplaceForm.CreateForEditor(const AEditor: TCustomThemedHexEditor);
 var
@@ -72,7 +72,7 @@ begin
   FFind := TThemedTextBox.Create(Self);
   FFind.Parent := LPanel;
   FFind.SetBounds(16, 36, 516, 30);
-  FFind.Text := '4E 69 6D 62 75 73';
+  FFind.Text := '';
   FFind.OnEnterPressed := FindEnter;
   LLabel := TThemedLabel.Create(Self);
   LLabel.Parent := LPanel;
@@ -145,6 +145,9 @@ begin
     FEditor.DataSource.CanWrite and not FEditor.Options.ReadOnly;
   FReplaceButton.Enabled := FReplacement.Enabled;
   FReplaceAllButton.Enabled := FReplacement.Enabled;
+  // the bytes that are selected in the editor are the bytes to look for (when the search is for hex bytes and the selection is not long); else what was searched last stays
+  if (FMode.ItemIndex = 0) and FEditor.HasSelection and (FEditor.SelectionLength <= 256) then
+    FFind.Text := THexExporter.ToPlainHex(FEditor.SelectedBytes);
   Show;
   BringToFront;
   if FFind.CanFocus then FFind.SetFocus;

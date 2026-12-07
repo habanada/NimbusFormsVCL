@@ -40,6 +40,8 @@ type
   protected
     procedure StyleModeChanged; override;
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleValue: string; override;
     procedure Resize; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
@@ -92,6 +94,8 @@ implementation
 
 uses
   System.Math,
+  Winapi.oleacc,
+  System.SysUtils,
   NimbusForms.Rendering.TrackBar;
 
 constructor TCustomThemedTrackBar.Create(AOwner: TComponent);
@@ -154,6 +158,7 @@ end;
 
 procedure TCustomThemedTrackBar.DoValueChanged;
 begin
+  NotifyAccessibleEvent(EVENT_OBJECT_VALUECHANGE);
   if Assigned(FOnValueChanged) then
     FOnValueChanged(Self);
 end;
@@ -312,6 +317,16 @@ begin
   MouseCapture := False;
   Invalidate;
   inherited DoExit;
+end;
+
+function TCustomThemedTrackBar.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_SLIDER;
+end;
+
+function TCustomThemedTrackBar.GetAccessibleValue: string;
+begin
+  Result := IntToStr(FValue);
 end;
 
 procedure TCustomThemedTrackBar.Paint;

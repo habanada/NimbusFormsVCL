@@ -58,6 +58,8 @@ type
     class function HitTest(const AContext: TNimbusScrollBarRenderContext; const APoint: TPoint): TNimbusScrollBarPart; static;
     class function ValueFromThumbPosition(const AContext: TNimbusScrollBarRenderContext; const AThumbPosition: Integer): Integer; static;
     class procedure Render(const ACanvas: INimbusRenderCanvas; const AContext: TNimbusScrollBarRenderContext); static;
+    // Only the thumb (the part that is pulled), painted again over everything that was drawn on the track since (the markers of the IDE scroll bar): the thumb is always on top.
+    class procedure RenderThumb(const ACanvas: INimbusRenderCanvas; const AContext: TNimbusScrollBarRenderContext); static;
   end;
 
 implementation
@@ -242,6 +244,30 @@ begin
     end;
   end;
   ACanvas.FillTriangle(AArrowColor, LP1, LP2, LP3);
+end;
+
+class procedure TThemedScrollBarRenderer.RenderThumb(const ACanvas: INimbusRenderCanvas; const AContext: TNimbusScrollBarRenderContext);
+var
+  LLayout: TNimbusScrollBarLayout;
+  LBorderColor, LThumbColor, LHoverColor, LPressedColor, LCurrentThumbColor: TThemeColor;
+begin
+  if (ACanvas = nil) or NimbusRectIsEmpty(AContext.Bounds) then Exit;
+  CalculateLayout(AContext, LLayout);
+  if NimbusRectIsEmpty(LLayout.ThumbRect) then Exit;
+  LBorderColor := NimbusControlBorderColor(AContext.Palette);
+  LHoverColor := NimbusHoverBackColor(AContext.Palette);
+  LPressedColor := NimbusPressedBackColor(AContext.Palette);
+  if AContext.Enabled then
+    LThumbColor := NimbusMenuSelectedBackColor(AContext.Palette)
+  else
+    LThumbColor := NimbusDisabledForeColor(AContext.Palette);
+  LCurrentThumbColor := LThumbColor;
+  if AContext.Enabled then
+  begin
+    if AContext.PressedThumb then LCurrentThumbColor := LPressedColor else if AContext.HoverThumb then LCurrentThumbColor := LHoverColor;
+  end;
+  ACanvas.FillRectangle(LCurrentThumbColor, LLayout.ThumbRect);
+  ACanvas.DrawRectangle(LBorderColor, LLayout.ThumbRect, 1.0);
 end;
 
 class procedure TThemedScrollBarRenderer.Render(const ACanvas: INimbusRenderCanvas; const AContext: TNimbusScrollBarRenderContext);

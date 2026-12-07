@@ -9,6 +9,8 @@ uses
   Vcl.Graphics,
   NimbusForms.Theming.Types,
   NimbusForms.HexEditor.Types,
+  NimbusForms.HexEditor.TextColumn,
+  NimbusForms.HexEditor.Numeric,
   NimbusForms.HexEditor.Strings,
   NimbusForms.HexEditor.Options,
   NimbusForms.HexEditor.Theme,
@@ -21,6 +23,8 @@ type
   THexCaretRenderer = class
   public
     procedure Render(const AContext: THexRenderContext; const ABounds: TRect; const AAscii: Boolean);
+    // a short bar under the digit that is typed next (the frame of the whole cell is drawn by the cell)
+    procedure RenderNibble(const AContext: THexRenderContext; const ABounds: TRect);
   end;
 
   THexCellRenderer = class
@@ -142,6 +146,28 @@ begin
   AContext.Surface.DrawRectangle(AContext.Theme.CaretColor, LCaret);
 end;
 
+procedure THexCaretRenderer.RenderNibble(const AContext: THexRenderContext; const ABounds: TRect);
+var
+  LHalf, LY: Integer;
+begin
+  if (AContext = nil) or (AContext.Surface = nil) or (not AContext.Focused) then
+    Exit;
+  if AContext.Options.DataFormat <> hdfHex then Exit;
+  // the text of a byte is two thirds of the cell: the bar sits under the first or the second digit
+  LHalf := Max(2, ((ABounds.Right - ABounds.Left) * 2 div 3) div 2);
+  LY := ABounds.Bottom - 4;
+  if AContext.IsHighNibble then
+  begin
+    AContext.Surface.DrawLine(AContext.Theme.CaretColor, ABounds.Left, LY, ABounds.Left + LHalf - 1, LY);
+    AContext.Surface.DrawLine(AContext.Theme.CaretColor, ABounds.Left, LY - 1, ABounds.Left + LHalf - 1, LY - 1);
+  end
+  else
+  begin
+    AContext.Surface.DrawLine(AContext.Theme.CaretColor, ABounds.Left + LHalf, LY, ABounds.Left + LHalf * 2 - 1, LY);
+    AContext.Surface.DrawLine(AContext.Theme.CaretColor, ABounds.Left + LHalf, LY - 1, ABounds.Left + LHalf * 2 - 1, LY - 1);
+  end;
+end;
+
 { THexCellRenderer }
 
 constructor THexCellRenderer.Create;
@@ -161,6 +187,8 @@ procedure THexCellRenderer.RenderByteCell(const AContext: THexRenderContext;
   const ACursor, AAscii: Boolean);
 var
   LFore: TThemeColor;
+  LFrame: TRect;
+  LSelection: Boolean;
 begin
   if (AContext = nil) or (AContext.Surface = nil) then
     Exit;
@@ -170,7 +198,29 @@ begin
   AContext.Surface.FillRectangle(ABackColor, AFillBounds);
   AContext.Surface.DrawText(AText, ABounds, LFore, [htfVCenter, htfLeft, htfNoPadding]);
   if ACursor then
-    FCaretRenderer.Render(AContext, ABounds, AAscii);
+  begin
+    LSelection := AContext.Focused and (AContext.Selection <> nil) and not AContext.Selection.IsEmpty;
+    if AAscii then
+    begin
+      // the text column: a frame around the cell with a selection, else the thin bar of the caret
+      if LSelection then
+        AContext.Surface.DrawRectangle(AContext.Theme.CaretColor, Rect(AFillBounds.Left, AFillBounds.Top, AFillBounds.Right - 1, AFillBounds.Bottom - 2))
+      else
+        FCaretRenderer.Render(AContext, ABounds, AAscii);
+    end
+    else if AContext.Focused and not AContext.InsertMode then
+    begin
+      // the byte: a fine frame around the whole cell (a little wider than the text, so that it does not cut into the digits), and for the digit that is typed next a short
+      // bar under it (not when bytes are selected)
+      LFrame := Rect(AFillBounds.Left - 2, AFillBounds.Top, AFillBounds.Left + ((ABounds.Right - ABounds.Left) * 5) div 6 + 1, AFillBounds.Bottom - 2);
+      if AContext.Options.DataFormat <> hdfHex then LFrame.Right := ABounds.Right - 2;
+      AContext.Surface.DrawRectangle(AContext.Theme.CaretColor, LFrame);
+      if not LSelection then
+        FCaretRenderer.RenderNibble(AContext, ABounds);
+    end
+    else
+      FCaretRenderer.Render(AContext, ABounds, AAscii);
+  end;
 end;
 
 procedure THexCellRenderer.RenderBookmarkGlyph(const AContext: THexRenderContext;
@@ -390,7 +440,7 @@ procedure THexRenderer.Measure(const AContext: THexRenderContext; const AMetrics
 var
   LTextSize: TSize;
   LCharWidth, LRowHeight, LHeaderHeight, LGutterWidth, LCellWidth, LAsciiCellWidth: Integer;
-  LGroupSize, LGroupCount, LByteGroupSpacing, LHexContentWidth, LHexStartX, LAsciiStartX: Integer;
+  LGroupSize, LGroupCount, LByteGroupSpacing, LHexContentWidth, LHexStartX, LAsciiStartX, I: Integer;
 begin
   if AContext = nil then
     raise EArgumentNilException.Create('context');
@@ -405,10 +455,19 @@ begin
     LHeaderHeight := 0;
   LGutterWidth := GetGutterWidth(AContext, LCharWidth);
   LCellWidth := Max(20, LCharWidth * 3);
+  case AContext.Options.DataFormat of
+    hdfBinary: LCellWidth := Max(LCellWidth, AContext.Surface.MeasureText('11111111').cx + LCharWidth);
+    hdfDecimal: LCellWidth := Max(LCellWidth, AContext.Surface.MeasureText('255').cx + LCharWidth);
+    hdfFloat32: LCellWidth := Max(LCellWidth, (AContext.Surface.MeasureText('-3.40282347E+38').cx + LCharWidth + 3) div 4);
+    hdfFloat64: LCellWidth := Max(LCellWidth, (AContext.Surface.MeasureText('-1.7976931348623157E+308').cx + LCharWidth + 7) div 8);
+  end;
   if AContext.Options.ShowSpecialByteLabels then
     LAsciiCellWidth := Max(LCharWidth * 2 + 4, 16)
   else
     LAsciiCellWidth := Max(LCharWidth, 8);
+  if AContext.TextColumn.Mode = tcmCustom then
+    for I := 0 to High(AContext.TextColumn.Table) do
+      LAsciiCellWidth := Max(LAsciiCellWidth, AContext.Surface.MeasureText(AContext.TextColumn.Table[I]).cx + 2);
   LGroupSize := GetEffectiveByteGroupSize(AContext);
   if AContext.Options.ShowByteGroups then
     LGroupCount := Max(0, (AContext.Options.BytesPerRow - 1) div LGroupSize)
@@ -616,6 +675,26 @@ begin
   Result := AContext.Theme.CellBackColor;
 end;
 
+// the background mixed with the colour of the smallest range that holds the byte
+function TintedBackColor(const AContext: THexRenderContext; const ABack: TThemeColor; const AOffset: Int64): TThemeColor;
+const
+  CMix = 60;
+var
+  I: Integer;
+  LTint: TThemeColor;
+begin
+  Result := ABack;
+  for I := High(AContext.ColorRanges) downto 0 do
+    if (AOffset >= AContext.ColorRanges[I].Start) and (AOffset < AContext.ColorRanges[I].Start + AContext.ColorRanges[I].Length) then
+    begin
+      LTint := AContext.ColorRanges[I].Color;
+      Exit(ThemeColor(255,
+        (ThemeColorRed(ABack) * (255 - CMix) + ThemeColorRed(LTint) * CMix) div 255,
+        (ThemeColorGreen(ABack) * (255 - CMix) + ThemeColorGreen(LTint) * CMix) div 255,
+        (ThemeColorBlue(ABack) * (255 - CMix) + ThemeColorBlue(LTint) * CMix) div 255));
+    end;
+end;
+
 function GetByteBackColor(const AContext: THexRenderContext; const ARowBackColor: TThemeColor;
   const AValue: Byte; const ASelected, AHighlighted, AActiveColumn, AModified, ALineBreak,
   AHover: Boolean): TThemeColor;
@@ -694,7 +773,7 @@ procedure THexRenderer.RenderRow(const AContext: THexRenderContext;
 var
   LRowBounds, LScrollClip, LHexBounds, LHexFillBounds, LAsciiBounds, LEofAscii: TRect;
   LRowBackColor, LHexBack, LHexFore, LAsciiBack, LAsciiFore: TThemeColor;
-  LGroupSize, LActiveColumn, I: Integer;
+  LGroupSize, LActiveColumn, I, LNumberSize, LLastColumn: Integer;
   LOffset: Int64;
   LValue: Byte;
   LLineBreakKind: THexLineBreakKind;
@@ -702,7 +781,10 @@ var
   LNextSelected: Boolean;
   LHexCursor, LAsciiCursor: Boolean;
   LBookmark: THexBookmark;
-  LAsciiText: string;
+  LAsciiText, LCellText: string;
+  LRule: THexByteColorRule;
+  LNumber: THexNumericValue;
+  LNumberType: THexNumericType;
 begin
   LRowBounds := Rect(AContext.Bounds.Left, AY, AContext.Bounds.Right, AY + AMetrics.RowHeight);
   LRowBackColor := GetRowBackColor(AContext, ARowOffset);
@@ -757,19 +839,29 @@ begin
 
       LHexBack := GetByteBackColor(AContext, LRowBackColor, LValue, LSelected, LHighlighted,
         LActiveCol, LModified, LLineBreak, LHover);
+      if (Length(AContext.ColorRanges) > 0) and not (LSelected or LHighlighted or LModified or LHover) then
+        LHexBack := TintedBackColor(AContext, LHexBack, LOffset);
       LHexFore := GetByteForeColor(AContext, LValue, LSelected, LHighlighted, False, LModified, LLineBreak);
+      LRule := AContext.Options.ColorRules.Match(LOffset, LValue);
+      if (LRule <> nil) and not (LSelected or LHighlighted or LModified or LHover) then
+      begin
+        if LRule.UseBackground then LHexBack := LRule.Background;
+        if LRule.UseForeground then LHexFore := LRule.Foreground;
+      end;
 
       LHexFillBounds := LHexBounds;
       if LSelected then
       begin
         LNextSelected := (I < AContext.Options.BytesPerRow - 1) and (I + 1 < ARead) and
           (AContext.Selection <> nil) and AContext.Selection.Contains(LOffset + 1);
-        if not LNextSelected then
+        if not LNextSelected and (AContext.Options.DataFormat = hdfHex) then
           LHexFillBounds.Right := LHexBounds.Left + AMetrics.CharWidth * 2 + (AMetrics.CharWidth div 2);
       end;
       if (LHexBounds.Right >= LScrollClip.Left) and (LHexBounds.Left <= LScrollClip.Right) then
       begin
-        FCellRenderer.RenderByteCell(AContext, LHexBounds, LHexFillBounds, IntToHex(LValue, 2),
+        if AContext.Options.DataFormat in [hdfFloat32, hdfFloat64] then LCellText := ''
+        else LCellText := HexByteText(LValue, AContext.Options.DataFormat);
+        FCellRenderer.RenderByteCell(AContext, LHexBounds, LHexFillBounds, LCellText,
           LHexBack, LHexFore, LHexCursor, False);
         if LBookmark <> nil then
           FCellRenderer.RenderBookmarkGlyph(AContext, LHexBounds, ResolveBookmarkColor(AContext, LBookmark));
@@ -780,9 +872,18 @@ begin
         LAsciiBounds := Rect(AMetrics.GetAsciiCellX(I), AY,
           AMetrics.GetAsciiCellX(I) + AMetrics.AsciiCellWidth, AY + AMetrics.RowHeight);
         LAsciiText := GetAsciiText(AContext, LValue, LLineBreakKind);
+        if (AContext.TextColumn.Mode <> tcmAscii) and HexTextColumnCell(AContext.TextColumn, ARowBuffer, I, ARead, LOffset, LCellText) then
+          LAsciiText := LCellText;
         LAsciiBack := GetByteBackColor(AContext, LRowBackColor, LValue, LSelected, LHighlighted,
           LActiveCol, LModified, LLineBreak, LHover);
+        if (Length(AContext.ColorRanges) > 0) and not (LSelected or LHighlighted or LModified or LHover) then
+          LAsciiBack := TintedBackColor(AContext, LAsciiBack, LOffset);
         LAsciiFore := GetByteForeColor(AContext, LValue, LSelected, LHighlighted, True, LModified, LLineBreak);
+        if (LRule <> nil) and not (LSelected or LHighlighted or LModified or LHover) then
+        begin
+          if LRule.UseBackground then LAsciiBack := LRule.Background;
+          if LRule.UseForeground then LAsciiFore := LRule.Foreground;
+        end;
         if (LAsciiBounds.Right >= LScrollClip.Left) and (LAsciiBounds.Left <= LScrollClip.Right) then
         begin
           FCellRenderer.RenderByteCell(AContext, LAsciiBounds, LAsciiBounds, LAsciiText,
@@ -790,6 +891,32 @@ begin
           if LBookmark <> nil then
             FCellRenderer.RenderBookmarkGlyph(AContext, LAsciiBounds, ResolveBookmarkColor(AContext, LBookmark));
         end;
+      end;
+    end;
+    if AContext.Options.DataFormat in [hdfFloat32, hdfFloat64] then
+    begin
+      if AContext.Options.DataFormat = hdfFloat32 then LNumberType := hntFloat32 else LNumberType := hntFloat64;
+      LNumberSize := HexNumericSize(LNumberType);
+      I := 0;
+      while I < ARead do
+      begin
+        LLastColumn := Min(I + LNumberSize, AContext.Options.BytesPerRow) - 1;
+        LHexBounds := Rect(AMetrics.GetHexCellX(I, LGroupSize), AY,
+          AMetrics.GetHexCellX(LLastColumn, LGroupSize) + AMetrics.CellWidth - AMetrics.CharWidth, AY + AMetrics.RowHeight);
+        LCellText := '-';
+        if (LNumberSize <= ARead - I) and HexDecodeNumber(ARowBuffer, I, LNumberType, AContext.Options.DisplayBigEndian, LNumber) then
+          LCellText := HexNumberText(LNumber, LNumberType);
+        LOffset := ARowOffset + I;
+        LSelected := (AContext.Selection <> nil) and AContext.Selection.Contains(LOffset);
+        LHighlighted := ((AContext.ActiveSearchMatch <> nil) and AContext.ActiveSearchMatch.Contains(LOffset)) or IsAdvancedSearchHighlighted(AContext, LOffset);
+        LModified := AContext.Options.ShowModifiedByteHighlight and (AContext.ModifiedOffsets <> nil) and AContext.ModifiedOffsets.ContainsKey(LOffset);
+        LHover := AContext.Options.ShowHoverHighlight and (AContext.HoverOffset = LOffset);
+        LHexFore := GetByteForeColor(AContext, ARowBuffer[I], LSelected, LHighlighted, False, LModified, False);
+        LRule := AContext.Options.ColorRules.Match(LOffset, ARowBuffer[I]);
+        if (LRule <> nil) and LRule.UseForeground and not (LSelected or LHighlighted or LModified or LHover) then LHexFore := LRule.Foreground;
+        if not AContext.Enabled then LHexFore := AContext.Theme.DisabledForeColor;
+        AContext.Surface.DrawText(LCellText, LHexBounds, LHexFore, [htfVCenter, htfLeft, htfNoPadding]);
+        Inc(I, LNumberSize);
       end;
     end;
   finally

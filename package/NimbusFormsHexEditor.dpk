@@ -34,6 +34,7 @@ requires
 contains
   NimbusForms.Theming.Types in '..\\NimbusForms.Theming\\src\\NimbusForms.Theming.Types.pas',
   NimbusForms.Theming.Palette in '..\\NimbusForms.Theming\\src\\NimbusForms.Theming.Palette.pas',
+  NimbusForms.Theming.Accessibility in '..\\NimbusForms.Theming\\src\\NimbusForms.Theming.Accessibility.pas',
   NimbusForms.Theming.Strings in '..\\NimbusForms.Theming\\src\\NimbusForms.Theming.Strings.pas',
   NimbusForms.Theming.WinVersion in '..\\NimbusForms.Theming\\src\\NimbusForms.Theming.WinVersion.pas',
   NimbusForms.Theming.Win32 in '..\\NimbusForms.Theming\\src\\NimbusForms.Theming.Win32.pas',
@@ -70,6 +71,7 @@ contains
   NimbusForms.HexEditor.Patch in '..\\NimbusForms.HexEditor\\src\\NimbusForms.HexEditor.Patch.pas',
   NimbusForms.HexEditor.Inspector in '..\\NimbusForms.HexEditor\\src\\NimbusForms.HexEditor.Inspector.pas',
   NimbusForms.HexEditor.InspectorControl in '..\\NimbusForms.HexEditor\\src\\NimbusForms.HexEditor.InspectorControl.pas',
+  NimbusForms.HexEditor.TextColumn in '..\\NimbusForms.HexEditor\\src\\NimbusForms.HexEditor.TextColumn.pas',
   NimbusForms.HexEditor.Tooltip in '..\\NimbusForms.HexEditor\\src\\NimbusForms.HexEditor.Tooltip.pas',
   NimbusForms.HexEditor.BookmarkList in '..\\NimbusForms.HexEditor\\src\\NimbusForms.HexEditor.BookmarkList.pas',
   NimbusForms.HexEditor.Options in '..\\NimbusForms.HexEditor\\src\\NimbusForms.HexEditor.Options.pas',

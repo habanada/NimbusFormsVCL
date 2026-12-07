@@ -159,6 +159,17 @@ type
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure DblClick; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleChildCount: Integer; override;
+    function GetAccessibleChildName(const AIndex: Integer): string; override;
+    function GetAccessibleChildValue(const AIndex: Integer): string; override;
+    function GetAccessibleChildRole(const AIndex: Integer): Integer; override;
+    function GetAccessibleChildState(const AIndex: Integer): Integer; override;
+    function GetAccessibleChildRect(const AIndex: Integer): TRect; override;
+    function GetAccessibleChildDefaultAction(const AIndex: Integer): string; override;
+    function DoAccessibleChildDefaultAction(const AIndex: Integer): Boolean; override;
+    function GetAccessibleFocusedChild: Integer; override;
+    procedure SelectAccessibleChild(const AIndex: Integer); override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure Loaded; override;
   public
@@ -212,7 +223,7 @@ type
 implementation
 
 uses
-  System.Math, System.SysUtils, NimbusForms.Theming.Types, NimbusForms.Rendering.Types,
+  Winapi.oleacc, System.Math, System.SysUtils, NimbusForms.Theming.Types, NimbusForms.Rendering.Types,
   NimbusForms.Rendering.BreadcrumbBar;
 
 constructor TThemedBreadcrumbChild.Create(Collection: TCollection);
@@ -502,6 +513,76 @@ begin
   FPopupSegment := -1;
   FFocusedIndex := -1;
   UpdateLayout;
+end;
+
+function TThemedBreadcrumbBar.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_TOOLBAR;
+end;
+
+function TThemedBreadcrumbBar.GetAccessibleChildCount: Integer;
+begin
+  Result := FSegments.Count;
+end;
+
+function TThemedBreadcrumbBar.GetAccessibleChildName(const AIndex: Integer): string;
+begin
+  Result := '';
+  if (AIndex >= 0) and (AIndex < FSegments.Count) then Result := FSegments[AIndex].Caption;
+end;
+
+function TThemedBreadcrumbBar.GetAccessibleChildValue(const AIndex: Integer): string;
+begin
+  Result := SegmentPath(AIndex);
+end;
+
+function TThemedBreadcrumbBar.GetAccessibleChildRole(const AIndex: Integer): Integer;
+begin
+  Result := ROLE_SYSTEM_PUSHBUTTON;
+end;
+
+function TThemedBreadcrumbBar.GetAccessibleChildState(const AIndex: Integer): Integer;
+begin
+  Result := STATE_SYSTEM_FOCUSABLE;
+  if AIndex = FSegments.Count - 1 then Result := Result or STATE_SYSTEM_SELECTED;
+  if Focused and (AIndex = FFocusedIndex) then Result := Result or STATE_SYSTEM_FOCUSED;
+  if AIndex = FHotIndex then Result := Result or STATE_SYSTEM_HOTTRACKED;
+  if FShowSegmentDropDowns then Result := Result or STATE_SYSTEM_HASPOPUP;
+  if (AIndex >= Length(FSegmentRects)) or FSegmentRects[AIndex].IsEmpty then Result := Result or STATE_SYSTEM_OFFSCREEN;
+end;
+
+function TThemedBreadcrumbBar.GetAccessibleChildRect(const AIndex: Integer): TRect;
+begin
+  Result := TRect.Empty;
+  if (AIndex >= 0) and (AIndex < Length(FSegmentRects)) then Result := FSegmentRects[AIndex];
+end;
+
+function TThemedBreadcrumbBar.GetAccessibleChildDefaultAction(const AIndex: Integer): string;
+begin
+  Result := 'Navigate';
+end;
+
+function TThemedBreadcrumbBar.DoAccessibleChildDefaultAction(const AIndex: Integer): Boolean;
+begin
+  Result := (AIndex >= 0) and (AIndex < FSegments.Count);
+  if not Result then Exit;
+  FFocusedIndex := AIndex;
+  if Assigned(FOnSegmentClicked) then FOnSegmentClicked(Self, AIndex, FSegments[AIndex].Caption, FSegments[AIndex].FullPath);
+  ChangePath(FSegments[AIndex].FullPath, bpcsSegmentClick);
+end;
+
+function TThemedBreadcrumbBar.GetAccessibleFocusedChild: Integer;
+begin
+  if (FFocusedIndex >= 0) and (FFocusedIndex < FSegments.Count) then Result := FFocusedIndex else Result := -1;
+end;
+
+procedure TThemedBreadcrumbBar.SelectAccessibleChild(const AIndex: Integer);
+begin
+  if (AIndex >= 0) and (AIndex < FSegments.Count) then
+  begin
+    FFocusedIndex := AIndex;
+    Invalidate;
+  end;
 end;
 
 function TThemedBreadcrumbBar.SegmentCount: Integer;

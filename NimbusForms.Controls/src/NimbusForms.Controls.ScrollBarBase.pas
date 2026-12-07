@@ -57,9 +57,13 @@ type
   protected
     function BuildRenderContext: TNimbusScrollBarRenderContext;
     procedure RenderOverlay(const ACanvas: INimbusRenderCanvas; const AContext: TNimbusScrollBarRenderContext); virtual;
+    // painted last: a scroll bar with an overlay (markers) draws its thumb again here, so that the thumb is never behind the overlay
+    procedure RenderTopLayer(const ACanvas: INimbusRenderCanvas; const AContext: TNimbusScrollBarRenderContext); virtual;
     procedure StyleModeChanged; override;
     procedure InitializeOrientation(const AOrientation: TNimbusScrollBarOrientation);
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleValue: string; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
@@ -88,9 +92,21 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   Winapi.Windows,
+  System.SysUtils,
   System.Math,
   NimbusForms.Rendering.Types;
+
+function TCustomThemedScrollBar.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_SCROLLBAR;
+end;
+
+function TCustomThemedScrollBar.GetAccessibleValue: string;
+begin
+  Result := IntToStr(FValue);
+end;
 
 constructor TCustomThemedScrollBar.Create(AOwner: TComponent);
 begin
@@ -452,6 +468,10 @@ procedure TCustomThemedScrollBar.RenderOverlay(const ACanvas: INimbusRenderCanva
 begin
 end;
 
+procedure TCustomThemedScrollBar.RenderTopLayer(const ACanvas: INimbusRenderCanvas; const AContext: TNimbusScrollBarRenderContext);
+begin
+end;
+
 procedure TCustomThemedScrollBar.Paint;
 var
   LContext: TNimbusScrollBarRenderContext;
@@ -461,6 +481,7 @@ begin
     LContext := BuildRenderContext;
     TThemedScrollBarRenderer.Render(RenderCanvas, LContext);
     RenderOverlay(RenderCanvas, LContext);
+    RenderTopLayer(RenderCanvas, LContext);
   finally
     RenderCanvas.EndRender;
   end;

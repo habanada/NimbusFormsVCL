@@ -185,3 +185,5 @@ Desktop.ini
 **/__pycache__/
 *.pyc
 *.delphilsp.json
+
+/_dev/

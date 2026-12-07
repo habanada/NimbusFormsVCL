@@ -26,6 +26,8 @@ uses
 
 type
   TNimbusTextBoxEditor = class(TMemo)
+  protected
+    procedure CreateWnd; override;
   public
     property PasswordChar;
   end;
@@ -275,9 +277,16 @@ uses
   System.SysUtils,
   System.Math,
   System.RegularExpressions,
+  Winapi.UxTheme,
   Vcl.Forms,
   NimbusForms.Theming.Types,
   NimbusForms.Rendering.Types;
+
+procedure TNimbusTextBoxEditor.CreateWnd;
+begin
+  inherited CreateWnd;
+  SetWindowTheme(Handle, '', '');
+end;
 
 constructor TCustomThemedTextBox.Create(AOwner: TComponent);
 begin

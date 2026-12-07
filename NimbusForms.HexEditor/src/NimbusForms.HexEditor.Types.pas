@@ -4,6 +4,7 @@ interface
 
 type
   THexOffsetFormat = (hofHex8, hofHex16, hofDecimal);
+  THexDataFormat = (hdfHex, hdfHexII, hdfBinary, hdfDecimal, hdfFloat32, hdfFloat64);
 
   THexHitArea = (hhaNone, hhaHeader, hhaGutter, hhaHexCell, hhaAsciiCell);
 

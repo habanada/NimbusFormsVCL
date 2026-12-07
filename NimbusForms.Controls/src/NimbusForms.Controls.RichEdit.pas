@@ -88,6 +88,7 @@ type
     procedure CMEnabledChanged(var Message: TMessage); message CM_ENABLEDCHANGED;
     procedure CMFontChanged(var Message: TMessage); message CM_FONTCHANGED;
   protected
+    function GetAccessibleRole: Integer; override;
     procedure StyleModeChanged; override;
     procedure SetParent(AParent: TWinControl); override;
     procedure DoChange; virtual;
@@ -161,6 +162,7 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   Winapi.RichEdit,
   System.Math,
   Vcl.Forms,
@@ -201,6 +203,11 @@ begin
     WM_HSCROLL, WM_VSCROLL, WM_MOUSEWHEEL, WM_MOUSEHWHEEL, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONUP:
       FHost.EditorViewportChanged;
   end;
+end;
+
+function TCustomThemedRichEdit.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_DOCUMENT;
 end;
 
 constructor TCustomThemedRichEdit.Create(AOwner: TComponent);

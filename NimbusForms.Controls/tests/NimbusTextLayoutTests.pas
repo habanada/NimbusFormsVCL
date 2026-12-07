@@ -3,9 +3,22 @@ program NimbusTextLayoutTests;
 {$APPTYPE CONSOLE}
 
 uses Winapi.Windows, System.SysUtils, System.Types, System.Math, System.UITypes,
-  Vcl.Forms, Vcl.Controls, Vcl.Graphics, Vcl.Menus,
+  Vcl.Forms, Vcl.Controls, Vcl.Graphics, Vcl.Menus, Vcl.ComCtrls,
   NimbusForms.Rendering.Canvas, NimbusForms.Rendering.Types,
-  NimbusForms.Rendering.PopupMenu, NimbusForms.Controls.ThemedLabel;
+  NimbusForms.Rendering.PopupMenu, NimbusForms.Controls.ThemedLabel,
+  NimbusForms.Controls.Button, NimbusForms.Controls.MenuBar,
+  NimbusForms.Controls.TabControl, NimbusForms.Controls.Types;
+
+type
+  TTabProbe = class(TThemedTabControl)
+  public
+    function HeaderRect: TRect;
+  end;
+
+function TTabProbe.HeaderRect: TRect;
+begin
+  Result := GetDrawableTabRect(0);
+end;
 
 procedure Check(const Value: Boolean; const MessageText: string);
 begin
@@ -36,8 +49,8 @@ begin
 end;
 
 procedure TextChecks;
-const Captions: array[0..5] of string = ('mycaption', 'Financial overview',
-  '&File', 'Save && Close', 'Italic overhang fj', 'Chart legend 123.45');
+const Captions: array[0..7] of string = ('mycaption', 'Financial overview',
+  '&File', 'Save && Close', 'Italic overhang fj', 'Chart legend 123.45', 'Help', '&Help');
   PPIs: array[0..3] of Integer = (96, 120, 144, 192);
 var A, B: TBitmap; Font: TFont; Canvas: INimbusRenderCanvas;
   Size, Trimmed: TSize; Bounds: TRect; Flags: TNimbusTextFlags;
@@ -176,6 +189,80 @@ begin
   end;
 end;
 
+procedure ControlSizingChecks;
+const PPIs: array[0..3] of Integer = (96, 120, 144, 192);
+var Host: TForm; Button: TThemedButton; MenuBar: TThemedMenuBar;
+  Tabs: TTabProbe; Page: TTabSheet; Item: TThemedMenuBarItem;
+  Bitmap: TBitmap; Canvas: INimbusRenderCanvas; Size: TSize;
+  PPI, OriginalWidth, AvailableWidth: Integer;
+  function TextSize(const Text: string; const Font: TFont): TSize;
+  begin
+    Canvas.BeginRender(Bitmap.Canvas);
+    try
+      Result := Canvas.MeasureText(Text, Font, 0, [ntfSingleLine]);
+    finally
+      Canvas.EndRender;
+    end;
+  end;
+begin
+  Host := TForm.Create(nil);
+  Bitmap := TBitmap.Create;
+  try
+    Host.ClientWidth := 1400;
+    Bitmap.SetSize(1, 1);
+    Canvas := TNimbusRenderCanvas.Create;
+    Button := TThemedButton.Create(Host);
+    Button.Parent := Host;
+    Button.Font.Name := 'Segoe UI';
+    Button.Caption := 'Financial overview';
+    Button.AutoSize := True;
+    Button.Font.Height := -12;
+    OriginalWidth := Button.Width;
+    Button.Font.Height := -24;
+    Size := TextSize(Button.Caption, Button.Font);
+    Check(Button.Width > OriginalWidth, 'AutoSize button must grow after a font change');
+    Check(Button.Width >= Size.cx + Button.ContentPadding.Left + Button.ContentPadding.Right,
+      'AutoSize button must reserve the full caption and padding');
+    Button.StyleMode := stCompact;
+    Button.ContentPadding.SetBounds(1, 1, 1, 1);
+    Size := TextSize(Button.Caption, Button.Font);
+    Check(Button.Width >= Size.cx, 'compact button with small padding must fit its caption');
+
+    Tabs := TTabProbe.Create(Host);
+    Tabs.Parent := Host;
+    Tabs.Width := 1000;
+    Tabs.Font.Name := 'Segoe UI';
+    Tabs.Font.Height := -16;
+    Tabs.TabHeaderHorizontalPadding := 0;
+    Page := TTabSheet.Create(Host);
+    Page.PageControl := Tabs;
+    Page.Caption := 'Financial overview';
+    Tabs.SetTabClosable(Page, False);
+    Size := TextSize(Page.Caption, Tabs.Font);
+    Check(Tabs.HeaderRect.Width >= Size.cx + 12,
+      'tab width must cover renderer insets even with zero header padding');
+
+    MenuBar := TThemedMenuBar.Create(Host);
+    MenuBar.Parent := Host;
+    MenuBar.Font.Name := 'Segoe UI';
+    Item := MenuBar.LeftItems.Add;
+    Item.Caption := '&Help';
+    for PPI in PPIs do
+    begin
+      MenuBar.ScaleForPPI(PPI);
+      MenuBar.Font.Height := -MulDiv(16, PPI, 96);
+      MenuBar.RealignItems;
+      Size := TextSize(Item.Caption, MenuBar.Font);
+      AvailableWidth := Item.Bounds.Width - MulDiv(MenuBar.ItemPadding.Left, PPI, 96) - MulDiv(MenuBar.ItemPadding.Right, PPI, 96);
+      Check(AvailableWidth >= Size.cx, 'Help menu caption must fit at ' + IntToStr(PPI) + ' PPI');
+    end;
+  finally
+    Canvas := nil;
+    Bitmap.Free;
+    Host.Free;
+  end;
+end;
+
 procedure MenuChecks;
 var Bitmap: TBitmap; Font: TFont; Item: TMenuItem;
   Canvas: INimbusRenderCanvas; NormalWidth, NormalHeight, BoldWidth, BoldHeight: Integer;
@@ -208,6 +295,7 @@ begin
     Application.Initialize;
     TextChecks;
     LabelChecks;
+    ControlSizingChecks;
     MenuChecks;
     Writeln('Text layout regression checks passed');
   except

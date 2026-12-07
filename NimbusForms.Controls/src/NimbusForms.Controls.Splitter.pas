@@ -45,6 +45,7 @@ type
     procedure WMSetFocus(var Message: TWMSetFocus); message WM_SETFOCUS;
     procedure WMGetDlgCode(var Message: TWMGetDlgCode); message WM_GETDLGCODE;
   protected
+    function GetAccessibleRole: Integer; override;
     procedure RequestAlign; override;
     procedure Paint; override;
     procedure SetParent(AParent: TWinControl); override;
@@ -106,9 +107,14 @@ type
 
 implementation
 
-uses System.Math, NimbusForms.Rendering.Splitter;
+uses Winapi.oleacc, System.Math, NimbusForms.Rendering.Splitter;
 
 type TSplitterParentAccess = class(TWinControl);
+
+function TCustomThemedSplitter.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_SEPARATOR;
+end;
 
 constructor TCustomThemedSplitter.Create(AOwner: TComponent);
 begin

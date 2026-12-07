@@ -185,6 +185,7 @@ type
   protected
     procedure DefineProperties(Filer: TFiler); override;
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
@@ -383,7 +384,13 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   Vcl.Themes, NimbusForms.Rendering.Types;
+
+function TCustomThemedSparkline.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_CHART;
+end;
 
 constructor TCustomThemedSparkline.Create(AOwner: TComponent);
 begin

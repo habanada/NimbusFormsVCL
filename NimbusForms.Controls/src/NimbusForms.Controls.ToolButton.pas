@@ -107,6 +107,10 @@ type
     function CanAutoSize(var NewWidth, NewHeight: Integer): Boolean; override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure Paint; override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleState: Integer; override;
+    function GetAccessibleDefaultAction: string; override;
+    function DoAccessibleDefaultAction: Boolean; override;
     procedure Click; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
@@ -218,9 +222,32 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   System.Math,
   Vcl.Forms,
   NimbusForms.Rendering.Types;
+
+function TCustomThemedToolButton.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_PUSHBUTTON;
+end;
+
+function TCustomThemedToolButton.GetAccessibleState: Integer;
+begin
+  Result := inherited GetAccessibleState;
+  if Checked then Result := Result or STATE_SYSTEM_PRESSED;
+end;
+
+function TCustomThemedToolButton.GetAccessibleDefaultAction: string;
+begin
+  Result := 'Press';
+end;
+
+function TCustomThemedToolButton.DoAccessibleDefaultAction: Boolean;
+begin
+  Result := Enabled;
+  if Result then Click;
+end;
 
 constructor TCustomThemedToolButton.Create(AOwner: TComponent);
 begin

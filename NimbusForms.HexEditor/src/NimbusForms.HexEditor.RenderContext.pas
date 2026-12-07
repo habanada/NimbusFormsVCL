@@ -5,7 +5,9 @@ interface
 uses
   System.Types,
   System.Generics.Collections,
+  NimbusForms.Theming.Types,
   NimbusForms.HexEditor.Types,
+  NimbusForms.HexEditor.TextColumn,
   NimbusForms.HexEditor.Options,
   NimbusForms.HexEditor.Theme,
   NimbusForms.HexEditor.DataSource,
@@ -14,6 +16,14 @@ uses
   NimbusForms.HexEditor.RenderSurface;
 
 type
+  // A part of the bytes that is tinted (a named part, a field of a structure): Color is the colour of the part (alpha is not used), the bytes are drawn on the background
+  // mixed with it. Smaller ranges are painted over larger ones.
+  THexColorRange = record
+    Start: Int64;
+    Length: Int64;
+    Color: TThemeColor;
+  end;
+
   THexRenderMetrics = class
   public
     HeaderHeight: Integer;
@@ -45,6 +55,10 @@ type
     AdvancedSearchMatches: TList<THexSearchMatch>;
     ActiveAdvancedSearchMatch: THexSearchMatch;
     ModifiedOffsets: TDictionary<Int64, Boolean>;
+    // the tinted ranges that touch the visible bytes, the largest first
+    ColorRanges: TArray<THexColorRange>;
+    // what the text column shows for the bytes (the default shows ASCII)
+    TextColumn: THexTextColumn;
     FirstVisibleOffset: Int64;
     CursorOffset: Int64;
     HoverOffset: Int64;

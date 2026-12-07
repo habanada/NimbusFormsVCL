@@ -80,6 +80,8 @@ type
     FCloseButtonSize: Integer;
     FLogicalCloseButtonSize: Integer;
     FCloseButtonAreaWidth: Integer;
+    // room behind the close button (2 px more than the centred button had): the button keeps its distance to the text
+    FCloseButtonTrailing: Integer;
     FLogicalCloseButtonAreaWidth: Integer;
     FIconSize: Integer;
     FLogicalIconSize: Integer;
@@ -194,6 +196,7 @@ type
     procedure RenderControl(const ADC: HDC);
     procedure RenderControlBuffered(const ADC: HDC; const AUpdateRect: TRect);
     procedure CMMouseLeave(var Message: TMessage); message CM_MOUSELEAVE;
+    procedure CMDesignHitTest(var Message: TCMDesignHitTest); message CM_DESIGNHITTEST;
     procedure CMShowingChanged(var Message: TMessage); message CM_SHOWINGCHANGED;
     procedure CMEnabledChanged(var Message: TMessage); message CM_ENABLEDCHANGED;
     procedure CMFontChanged(var Message: TMessage); message CM_FONTCHANGED;
@@ -364,6 +367,7 @@ type
   TThemedTabHeaderInput = class(TGraphicControl)
   private
     FOwnerControl: TCustomThemedTabControl;
+    procedure CMDesignHitTest(var Message: TCMDesignHitTest); message CM_DESIGNHITTEST;
     procedure CMMouseLeave(var Message: TMessage); message CM_MOUSELEAVE;
     procedure WMMouseMove(var Message: TWMMouseMove); message WM_MOUSEMOVE;
     procedure WMMouseWheel(var Message: TWMMouseWheel); message WM_MOUSEWHEEL;
@@ -392,6 +396,12 @@ end;
 
 procedure TThemedTabHeaderInput.Paint;
 begin
+end;
+
+procedure TThemedTabHeaderInput.CMDesignHitTest(var Message: TCMDesignHitTest);
+begin
+  if FOwnerControl <> nil then FOwnerControl.CMDesignHitTest(Message)
+  else Message.Result := 0;
 end;
 
 procedure TThemedTabHeaderInput.CMMouseLeave(var Message: TMessage);
@@ -901,7 +911,8 @@ begin
   FTextPaddingHorizontal := NimbusScaleValue(FLogicalTextPaddingHorizontal - Ord(FStyleMode = stCompact) * Min(4, Max(0, FLogicalTextPaddingHorizontal)), LPPI);
   FTextPaddingVertical := NimbusScaleValue(FLogicalTextPaddingVertical - Ord(FStyleMode = stCompact) * Min(1, Max(0, FLogicalTextPaddingVertical)), LPPI);
   FCloseButtonSize := NimbusScaleValue(FLogicalCloseButtonSize - Ord(FStyleMode = stCompact) * Min(2, Max(0, FLogicalCloseButtonSize - 8)), LPPI);
-  FCloseButtonAreaWidth := NimbusScaleValue(FLogicalCloseButtonAreaWidth - Ord(FStyleMode = stCompact) * Min(4, Max(0, FLogicalCloseButtonAreaWidth - 12)), LPPI);
+  FCloseButtonTrailing := NimbusScaleValue(2, LPPI);
+  FCloseButtonAreaWidth := NimbusScaleValue(FLogicalCloseButtonAreaWidth - Ord(FStyleMode = stCompact) * Min(4, Max(0, FLogicalCloseButtonAreaWidth - 12)), LPPI) + FCloseButtonTrailing;
   FIconSize := NimbusScaleValue(FLogicalIconSize - Ord(FStyleMode = stCompact) * Min(2, Max(0, FLogicalIconSize - 10)), LPPI);
   FBadgeHorizontalPadding := NimbusScaleValue(FLogicalBadgeHorizontalPadding - Ord(FStyleMode = stCompact) * Min(2, Max(0, FLogicalBadgeHorizontalPadding - 2)), LPPI);
   FBadgeHeight := NimbusScaleValue(FLogicalBadgeHeight - Ord(FStyleMode = stCompact) * Min(3, Max(0, FLogicalBadgeHeight - 12)), LPPI);
@@ -1193,7 +1204,7 @@ begin
   LState := GetState(LPage);
   LText := GetEffectiveTabText(LPage, ATabIndex);
   LTextSize := ACanvas.MeasureText(LText, Font, 0, [ntfSingleLine, ntfNoPrefix]);
-  Result := LTextSize.cx + FTabHeaderHorizontalPadding;
+  Result := LTextSize.cx + Max(FTabHeaderHorizontalPadding, FTextPaddingHorizontal);
   if LState.Pinned then Inc(Result, FIconSize);
   if GetImageIcon(LPage) <> 0 then Inc(Result, FIconSize + NimbusScaleValue(5, CurrentPPI));
   if LState.BadgeText <> '' then
@@ -1247,7 +1258,7 @@ function TCustomThemedTabControl.GetCloseButtonRect(const ATabRect: TRect): TRec
 var
   LX, LY: Integer;
 begin
-  LX := ATabRect.Right - FCloseButtonAreaWidth + (FCloseButtonAreaWidth - FCloseButtonSize) div 2;
+  LX := ATabRect.Right - FCloseButtonAreaWidth + (FCloseButtonAreaWidth - FCloseButtonTrailing - FCloseButtonSize) div 2;
   LY := ATabRect.Top + (ATabRect.Height - FCloseButtonSize) div 2;
   Result := Rect(LX, LY, LX + FCloseButtonSize, LY + FCloseButtonSize);
 end;
@@ -1818,6 +1829,16 @@ procedure TCustomThemedTabControl.Change;
 begin
   inherited Change;
   EnsureActiveTabVisible;
+end;
+
+procedure TCustomThemedTabControl.CMDesignHitTest(var Message: TCMDesignHitTest);
+var
+  LPoint: TPoint;
+begin
+  inherited;
+  if Message.Result <> 0 then Exit;
+  LPoint := Point(Message.XPos, Message.YPos);
+  if IsPointInHeader(LPoint) and ((HitTestTab(LPoint) >= 0) or (HitTestOverflowButton(LPoint) >= 0)) then Message.Result := 1;
 end;
 
 procedure TCustomThemedTabControl.CMShowingChanged(var Message: TMessage);

@@ -167,6 +167,7 @@ type
     procedure Commit;
     procedure Cancel;
   protected
+    function GetAccessibleRole: Integer; override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure Paint; override;
     procedure CreateParams(var Params: TCreateParams); override;
@@ -295,6 +296,9 @@ type
     procedure SetCommitMode(AValue: TIdeColorCommitMode);
     function GetDroppedDown: Boolean;
   protected
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleDefaultAction: string; override;
+    function DoAccessibleDefaultAction: Boolean; override;
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
@@ -343,6 +347,7 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   System.Math, System.StrUtils, Vcl.Clipbrd, NimbusForms.Rendering.Types,
   NimbusForms.Rendering.Canvas, NimbusForms.Theming.Types, NimbusForms.Theming.Palette;
 
@@ -380,6 +385,11 @@ const
     $2D52A0, $C0C0C0, $EBCE87, $CD5A6A, $908070, $908070, $FAFAFF, $7FFF00,
     $B48246, $8CB4D2, $808000, $D8BFD8, $4763FF, $D0E040, $EE82EE, $B3DEF5,
     $FFFFFF, $F5F5F5, $00FFFF, $32CD9A);
+
+function TCustomThemedIdeColorPicker.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_PANE;
+end;
 
 constructor TCustomThemedIdeColorPicker.Create(AOwner: TComponent);
 var Item: TMenuItem;
@@ -1796,6 +1806,22 @@ end;
 
 procedure TCustomThemedIdeColorPicker.CopySelectedColorToClipboard;
 begin Clipboard.AsText := ColorText; end;
+
+function TThemedIdeColorPickerButton.GetAccessibleRole: Integer;
+begin
+  Result := ROLE_SYSTEM_PUSHBUTTON;
+end;
+
+function TThemedIdeColorPickerButton.GetAccessibleDefaultAction: string;
+begin
+  Result := 'Press';
+end;
+
+function TThemedIdeColorPickerButton.DoAccessibleDefaultAction: Boolean;
+begin
+  Result := Enabled;
+  if Result then Click;
+end;
 
 constructor TThemedIdeColorPickerButton.Create(AOwner: TComponent);
 begin

@@ -532,6 +532,19 @@ type
     procedure DblClick; override;
     function DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    function GetAccessibleRole: Integer; override;
+    function GetAccessibleState: Integer; override;
+    function GetAccessibleChildCount: Integer; override;
+    function GetAccessibleChildName(const AIndex: Integer): string; override;
+    function GetAccessibleChildValue(const AIndex: Integer): string; override;
+    function GetAccessibleChildRole(const AIndex: Integer): Integer; override;
+    function GetAccessibleChildState(const AIndex: Integer): Integer; override;
+    function GetAccessibleChildRect(const AIndex: Integer): TRect; override;
+    function GetAccessibleChildDefaultAction(const AIndex: Integer): string; override;
+    function DoAccessibleChildDefaultAction(const AIndex: Integer): Boolean; override;
+    function GetAccessibleChildAt(const APoint: TPoint): Integer; override;
+    function GetAccessibleFocusedChild: Integer; override;
+    procedure SelectAccessibleChild(const AIndex: Integer); override;
     property Columns: TThemedVirtualListColumns read FColumns write SetColumns;
     property SelectionMode: TThemedVirtualListSelectionMode read FSelectionMode write SetSelectionMode default vlsmMulti;
     property ShowHeader: Boolean read FShowHeader write SetShowHeader default True;
@@ -644,6 +657,8 @@ type
     function GetChecked(AIndex: Integer): Boolean;
     procedure SetChecked(AIndex: Integer; const AValue: Boolean);
     function ItemAtPos(const APoint: TPoint): Integer;
+    // the column under a point (the horizontal position only; -1 outside the columns or in a list without columns)
+    function ColumnAtPos(const APoint: TPoint): Integer;
     property Selected[AIndex: Integer]: Boolean read GetSelected write SetSelected;
     property CheckState[AIndex: Integer]: TThemedVirtualListCheckState read GetCheckState write SetCheckState;
     property Checked[AIndex: Integer]: Boolean read GetChecked write SetChecked;
@@ -768,6 +783,7 @@ type
 implementation
 
 uses
+  Winapi.oleacc,
   System.SysUtils,
   System.Math,
   Vcl.Clipbrd,
@@ -2426,6 +2442,120 @@ begin
     if FColumns[I].Visible and not FColumns[I].Frozen then Inc(LX, ScaleValue(FColumns[I].Width));
   end;
   if UseRightToLeftReading then Result := LArea.Left + LArea.Right - LX else Result := LX;
+end;
+
+function TCustomThemedVirtualList.GetAccessibleRole: Integer;
+begin
+  if IsTableMode then Result := ROLE_SYSTEM_TABLE else Result := ROLE_SYSTEM_LIST;
+end;
+
+function TCustomThemedVirtualList.GetAccessibleState: Integer;
+begin
+  Result := inherited GetAccessibleState;
+  if FSelectionMode <> vlsmSingle then Result := Result or STATE_SYSTEM_MULTISELECTABLE or STATE_SYSTEM_EXTSELECTABLE;
+end;
+
+function TCustomThemedVirtualList.GetAccessibleChildCount: Integer;
+begin
+  Result := FItemCount;
+end;
+
+function TCustomThemedVirtualList.GetAccessibleChildName(const AIndex: Integer): string;
+var
+  LItem: TThemedVirtualListItemData;
+  I: Integer;
+  LText: string;
+begin
+  Result := '';
+  if not TryGetItemData(AIndex, LItem) then Exit;
+  if IsTableMode then
+  begin
+    for I := 0 to FColumns.Count - 1 do
+    begin
+      LText := ResolveCellText(AIndex, FColumns[I], LItem);
+      if LText <> '' then Exit(LText);
+    end;
+    Exit;
+  end;
+  Result := LItem.Text;
+  if FShowSubtitles and (LItem.Subtitle <> '') then Result := Result + ', ' + LItem.Subtitle;
+end;
+
+function TCustomThemedVirtualList.GetAccessibleChildValue(const AIndex: Integer): string;
+var
+  LItem: TThemedVirtualListItemData;
+  I: Integer;
+  LText: string;
+  LFirst: Boolean;
+begin
+  Result := '';
+  if not TryGetItemData(AIndex, LItem) then Exit;
+  if IsTableMode then
+  begin
+    LFirst := True;
+    for I := 0 to FColumns.Count - 1 do
+    begin
+      LText := ResolveCellText(AIndex, FColumns[I], LItem);
+      if LText = '' then Continue;
+      if LFirst then
+      begin
+        LFirst := False;
+        Continue;
+      end;
+      if Result <> '' then Result := Result + ', ';
+      Result := Result + LText;
+    end;
+    Exit;
+  end;
+  if FShowDetails then Result := LItem.DetailText;
+end;
+
+function TCustomThemedVirtualList.GetAccessibleChildRole(const AIndex: Integer): Integer;
+begin
+  if IsTableMode then Result := ROLE_SYSTEM_ROW else Result := ROLE_SYSTEM_LISTITEM;
+end;
+
+function TCustomThemedVirtualList.GetAccessibleChildState(const AIndex: Integer): Integer;
+begin
+  Result := STATE_SYSTEM_SELECTABLE or STATE_SYSTEM_FOCUSABLE;
+  if GetSelected(AIndex) then Result := Result or STATE_SYSTEM_SELECTED;
+  if Focused and (AIndex = FCurrentIndex) then Result := Result or STATE_SYSTEM_FOCUSED;
+  if not IsItemEnabled(AIndex) then Result := Result or STATE_SYSTEM_UNAVAILABLE;
+  if FCheckBoxes and (GetCheckState(AIndex) = vlcsChecked) then Result := Result or STATE_SYSTEM_CHECKED;
+  if GetVisibleRowRect(AIndex).IsEmpty then Result := Result or STATE_SYSTEM_OFFSCREEN;
+end;
+
+function TCustomThemedVirtualList.GetAccessibleChildRect(const AIndex: Integer): TRect;
+begin
+  Result := GetVisibleRowRect(AIndex);
+end;
+
+function TCustomThemedVirtualList.GetAccessibleChildDefaultAction(const AIndex: Integer): string;
+begin
+  Result := 'Activate';
+end;
+
+function TCustomThemedVirtualList.DoAccessibleChildDefaultAction(const AIndex: Integer): Boolean;
+begin
+  Result := IsItemEnabled(AIndex);
+  if not Result then Exit;
+  SetSelectedIndex(AIndex);
+  DoItemActivate(AIndex);
+end;
+
+function TCustomThemedVirtualList.GetAccessibleChildAt(const APoint: TPoint): Integer;
+begin
+  Result := HitTestItem(APoint.X, APoint.Y);
+end;
+
+function TCustomThemedVirtualList.GetAccessibleFocusedChild: Integer;
+begin
+  if (FCurrentIndex >= 0) and (FCurrentIndex < FItemCount) then Result := FCurrentIndex else Result := -1;
+end;
+
+procedure TCustomThemedVirtualList.SelectAccessibleChild(const AIndex: Integer);
+begin
+  SetSelectedIndex(AIndex);
 end;
 
 function TCustomThemedVirtualList.GetCellText(const ARowIndex: Integer; AColumn: TThemedVirtualListColumn): string;
@@ -4504,6 +4634,8 @@ end;
 
 procedure TCustomThemedVirtualList.DoSelectionChanged;
 begin
+  NotifyAccessibleEvent(EVENT_OBJECT_FOCUS, FCurrentIndex);
+  NotifyAccessibleEvent(EVENT_OBJECT_SELECTION, FCurrentIndex);
   if Assigned(FOnSelectionChanged) then FOnSelectionChanged(Self);
 end;
 
@@ -4784,6 +4916,13 @@ var
 begin
   inherited MouseDown(Button, Shift, X, Y);
   if not Enabled then Exit;
+  // The control drops csClickEvents, and the VCL calls DblClick only with that style: the double click arrives here (ssDouble) and is passed on, else OnItemActivate
+  // would work with Enter only.
+  if (Button = mbLeft) and (ssDouble in Shift) and not (csClickEvents in ControlStyle) and not (FShowGlobalSearch and PtInRect(GetGlobalSearchRect, Point(X, Y))) then
+  begin
+    DblClick;
+    Exit;
+  end;
   if (Button = mbLeft) and FShowGlobalSearch and PtInRect(GetGlobalSearchRect, Point(X, Y)) then
   begin
     if (FGlobalFilterBox <> nil) and FGlobalFilterBox.CanFocus then FGlobalFilterBox.SetFocus;
@@ -5332,6 +5471,26 @@ begin
   EndCellEdit(False);
   UpdateScrollBar;
   Invalidate;
+end;
+
+function TCustomThemedVirtualList.ColumnAtPos(const APoint: TPoint): Integer;
+var
+  I: Integer;
+  LRect, LArea: TRect;
+begin
+  Result := -1;
+  if not IsTableMode then Exit;
+  LArea := GetItemArea;
+  for I := 0 to FColumns.Count - 1 do
+  begin
+    LRect := GetColumnRect(I, 0, 1);
+    if not FColumns[I].Frozen then
+    begin
+      if UseRightToLeftReading then LRect.Right := Min(LRect.Right, LArea.Right - GetCheckColumnWidth - GetDetailsColumnWidth - GetFrozenColumnsWidth)
+      else LRect.Left := Max(LRect.Left, LArea.Left + GetCheckColumnWidth + GetDetailsColumnWidth + GetFrozenColumnsWidth);
+    end;
+    if (APoint.X >= LRect.Left) and (APoint.X < LRect.Right) then Exit(I);
+  end;
 end;
 
 function TCustomThemedVirtualList.ItemAtPos(const APoint: TPoint): Integer;
