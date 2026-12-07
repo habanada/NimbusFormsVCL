@@ -9,7 +9,7 @@ unit NimbusForms.HexEditor.TextColumn;
 interface
 
 uses
-  SysUtils;
+  Classes, SysUtils;
 
 type
   THexTextColumnMode = (tcmAscii, tcmTable, tcmUtf8, tcmUtf16LE, tcmUtf16BE, tcmCustom);
@@ -83,15 +83,20 @@ begin
 end;
 
 function HexTextTableFromText(const AName, AText: string): THexTextColumn;
-var Lines: TArray<string>; Table: TArray<string>; Seen: array[0..255] of Boolean;
-  Line: string; Value, I: Integer;
+var Lines: TStringList; Table: TArray<string>; Seen: array[0..255] of Boolean;
+  Line, LStart: string; Value, I, N: Integer;
 begin
   SetLength(Table, 256);
   FillChar(Seen, SizeOf(Seen), 0);
-  Lines := StringReplace(AText, #13, '', [rfReplaceAll]).Split([#10]);
-  for Line in Lines do
+  // a string list splits the lines the same way in Delphi and Free Pascal (the unit is also checked without a window)
+  Lines := TStringList.Create;
+  try
+  Lines.Text := AText;
+  for N := 0 to Lines.Count - 1 do
   begin
-    if (Trim(Line) = '') or Trim(Line).StartsWith('#') or Trim(Line).StartsWith(';') then Continue;
+    Line := Lines[N];
+    LStart := Copy(Trim(Line), 1, 1);
+    if (LStart = '') or (LStart = '#') or (LStart = ';') then Continue;
     if (Length(Line) < 3) or (Line[3] <> '=') then raise EConvertError.Create('Expected a two-digit byte followed by = and text');
     for I := 1 to 2 do
       if not CharInSet(Line[I], ['0'..'9', 'a'..'f', 'A'..'F']) then raise EConvertError.Create('Invalid table byte');
@@ -99,6 +104,9 @@ begin
     if Seen[Value] then raise EConvertError.Create('Duplicate table byte');
     Seen[Value] := True;
     Table[Value] := Copy(Line, 4, MaxInt);
+  end;
+  finally
+    Lines.Free;
   end;
   Result := HexCustomTextColumn(AName, Table);
 end;
