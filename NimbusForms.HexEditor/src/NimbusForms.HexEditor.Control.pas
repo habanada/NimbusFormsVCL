@@ -384,6 +384,9 @@ type
     procedure RefreshLayout;
     // The width that a row needs (offsets, bytes, text column): a host can give the control at least this width
     property ContentWidth: Integer read AcquireContentWidth;
+    // the rows that fit into the view, and the pixels that it is scrolled to the side
+    property VisibleRowCount: Integer read VisibleRows;
+    property HorizontalScroll: Integer read FHScroll;
     function ExportSelectionAsCSharpArray: string;
     function ExportRangeAsCSharpArray(const AOffset: Int64; const ALength: Integer): string;
     procedure CopySelectionAsCSharpArray;
