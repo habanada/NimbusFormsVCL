@@ -2636,16 +2636,19 @@ end;
 
 procedure TCustomThemedHexEditor.CopyRawSelection;
 begin
+  THexClipboard.CheckSize(FSelection.Length);
   if not FSelection.IsEmpty then THexClipboard.WriteBytes(SelectedBytes);
 end;
 
 procedure TCustomThemedHexEditor.CopyHexSelection;
 begin
+  THexClipboard.CheckSize(FSelection.Length);
   if not FSelection.IsEmpty then Clipboard.AsText := THexExporter.ToPlainHex(SelectedBytes);
 end;
 
 procedure TCustomThemedHexEditor.CopyAsciiSelection;
 begin
+  THexClipboard.CheckSize(FSelection.Length);
   if not FSelection.IsEmpty then
     if FTextColumn.Mode = tcmCustom then Clipboard.AsText := HexTableDecode(FTextColumn, SelectedBytes)
     else Clipboard.AsText := FTextEncoding.GetString(SelectedBytes);
@@ -2698,7 +2701,7 @@ end;
 
 function TCustomThemedHexEditor.ExportSelection(const AFormat: string): string;
 begin
-  if FSelection.Length > MaxInt then raise ERangeError.Create('Selection is too large');
+  THexClipboard.CheckSize(FSelection.Length);
   Result := ExportRange(FSelection.Start, Integer(FSelection.Length), AFormat);
 end;
 
