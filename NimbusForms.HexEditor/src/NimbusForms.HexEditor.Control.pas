@@ -1889,18 +1889,29 @@ var
   LOffset: Int64;
   LByte: Byte;
   LNew: TBytes;
+  LGrouped: Boolean;
 begin
   if not CanEdit then
     Exit;
   LOffset := FCursorOffset;
   if LOffset < 0 then
     LOffset := 0;
+  LGrouped := False;
 
-  if FInsertMode and FIsHighNibble then
+  // behind the last byte (also in an empty file) a typed byte is put in, never written over a byte that is not there: Undo then takes it out again
+  if (FInsertMode or (LOffset >= GetDataLength)) and FIsHighNibble then
   begin
     SetLength(LNew, 1);
     LNew[0] := 0;
-    ApplyInsert(LOffset, LNew, True);
+    // the byte that is put in and its first digit are one step for Undo
+    FUndoManager.BeginGroup;
+    LGrouped := True;
+    try
+      ApplyInsert(LOffset, LNew, True);
+    except
+      FUndoManager.EndGroup;
+      raise;
+    end;
   end;
 
   if not ReadByteAt(LOffset, LByte) then
@@ -1912,7 +1923,12 @@ begin
 
   SetLength(LNew, 1);
   LNew[0] := LByte;
-  ApplyOverwrite(LOffset, LNew, True);
+  try
+    ApplyOverwrite(LOffset, LNew, True);
+  finally
+    if LGrouped then
+      FUndoManager.EndGroup;
+  end;
 
   if FIsHighNibble then
   begin
@@ -1930,16 +1946,18 @@ end;
 procedure TCustomThemedHexEditor.InputAsciiByte(const AValue: Byte);
 var
   LNew: TBytes;
+  LOffset: Int64;
 begin
   if not CanEdit then
     Exit;
+  LOffset := Max(FCursorOffset, Int64(0));
   SetLength(LNew, 1);
   LNew[0] := AValue;
-  if FInsertMode then
-    ApplyInsert(FCursorOffset, LNew, True)
+  if FInsertMode or (LOffset >= GetDataLength) then
+    ApplyInsert(LOffset, LNew, True)
   else
-    ApplyOverwrite(FCursorOffset, LNew, True);
-  SetCursorOffset(FCursorOffset + 1);
+    ApplyOverwrite(LOffset, LNew, True);
+  SetCursorOffset(LOffset + 1);
   Invalidate;
 end;
 
