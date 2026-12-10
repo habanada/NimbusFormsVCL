@@ -222,6 +222,7 @@ type
     procedure WMKeyDown(var Message: TWMKeyDown); message WM_KEYDOWN;
     procedure TCMSetItemSize(var Message: TMessage); message TCM_SETITEMSIZE;
     procedure TCMSetImageList(var Message: TMessage); message TCM_SETIMAGELIST;
+    procedure TCMSetCurSel(var Message: TMessage); message TCM_SETCURSEL;
   protected
     procedure Loaded; override;
     procedure Change; override;
@@ -2309,6 +2310,14 @@ begin
   SyncImageList;
   if HandleAllocated and not FApplyingNativeMetrics then ApplyNativeTabMetrics;
   InvalidateTabLayout;
+end;
+
+procedure TCustomThemedTabControl.TCMSetCurSel(var Message: TMessage);
+begin
+  inherited;
+  // ActivePage set by the program (not by a click) ends here: the header is drawn by us, so it must be drawn again,
+  // or the old tab stays marked over the new page
+  InvalidateHeader;
 end;
 
 end.
