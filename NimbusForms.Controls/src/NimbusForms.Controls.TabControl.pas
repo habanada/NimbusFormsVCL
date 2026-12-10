@@ -1340,6 +1340,9 @@ begin
     begin
       if FHeaderInput <> nil then FHeaderInput.BringToFront;
       InvalidateHeader;
+      // setting ActivePage does not raise OnChange in the VCL; a page the user picked (mouse, keyboard, tab list) must
+      // raise it like the native tab control does, or OnChange handlers never run for user selections
+      Change;
     end;
   finally
     FPendingSelectionIndex := -1;
