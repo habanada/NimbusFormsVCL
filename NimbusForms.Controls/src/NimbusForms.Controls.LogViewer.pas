@@ -273,6 +273,9 @@ type
     property OnError;
     property OnDrawRow;
     property OnRowColors;
+    // a context menu of the program for the lines (a right click on a row selects it first)
+    property PopupMenu;
+    property OnContextPopup;
   end;
 
 implementation
