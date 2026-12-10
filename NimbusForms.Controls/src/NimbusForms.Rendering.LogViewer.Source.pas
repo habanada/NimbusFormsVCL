@@ -27,7 +27,7 @@ type
 
 implementation
 
-uses Winapi.Windows, System.SysUtils, System.Math, NimbusForms.Rendering.Types,
+uses Winapi.Windows, System.SysUtils, System.StrUtils, System.Math, NimbusForms.Rendering.Types,
   NimbusForms.Rendering.UnicodeText, NimbusForms.Controls.LogViewer.Links;
 
 class function TThemedVirtualLogViewerRenderer.Measure64(const ACanvas: INimbusRenderCanvas;
@@ -94,7 +94,8 @@ var
   Back, Fore, Color: TThemeColor;
   Token: TNimbusLogToken;
   R: TRect;
-  Text: string;
+  Text, LowerText, Term: string;
+  MarkAt: Integer;
   Handled: Boolean;
   Run: TNimbusLogInteractiveRun;
 
@@ -153,6 +154,25 @@ begin
           if AHits[J].Length > 0 then ACanvas.FillRectangle(NimbusBlendColor(Back, NimbusWarningColor, 70), R);
           if J = AActiveHit then ACanvas.DrawRectangle(NimbusAccentColor(APalette), R);
           Inc(J);
+        end;
+        // the mark terms: every place of each term, in the colour of the term
+        if Length(AOptions.MarkTerms) > 0 then
+        begin
+          LowerText := AnsiLowerCase(Info.Line.Text);
+          for J := 0 to High(AOptions.MarkTerms) do
+          begin
+            Term := AnsiLowerCase(AOptions.MarkTerms[J]);
+            if Term = '' then Continue;
+            MarkAt := Pos(Term, LowerText);
+            while MarkAt > 0 do
+            begin
+              StartX := X + TThemedLogViewerRenderer.ColumnX(Info.Line.Text, MarkAt - 1, AMetrics);
+              EndX := X + TThemedLogViewerRenderer.ColumnX(Info.Line.Text, MarkAt - 1 + Length(Term), AMetrics);
+              ACanvas.FillRectangle(NimbusBlendColor(Back, AOptions.MarkColor(J, APalette), 60),
+                Rect(StartX, Info.Bounds.Top + 1, Max(StartX + 2, EndX), Info.Bounds.Bottom - 1));
+              MarkAt := PosEx(Term, LowerText, MarkAt + Length(Term));
+            end;
+          end;
         end;
         DisplayColumn := 0;
         LeftColumn := Max(0, Floor(AHorizontalOffset / AMetrics.CharWidth));

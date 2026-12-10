@@ -43,6 +43,8 @@ type
     FToolBar: TThemedToolBar;
     FSearch: TThemedTextBox;
     FQueryBox: TThemedTextBox;
+    FMarkBox: TThemedTextBox;
+    FMarkText: string;
     FLevelBox: TThemedComboBox;
     FEncodingBox: TThemedComboBox;
     FFileEncoding: TNimbusLogFileEncoding;
@@ -87,6 +89,8 @@ type
     procedure CommandUpdate(Sender: TObject);
     procedure SearchChanged(Sender: TObject);
     procedure QueryChanged(Sender: TObject);
+    procedure MarkChanged(Sender: TObject);
+    procedure SetMarkText(const AValue: string);
     procedure SearchEnter(Sender: TObject);
     procedure QueryEnter(Sender: TObject);
     procedure LevelChanged(Sender: TObject);
@@ -202,6 +206,8 @@ type
     property ShowLineNumbers: Boolean read FLineNumbers write SetLineNumbers default True;
     property SearchText: string read FSearchText write SetSearchText;
     property StructuredQuery: string read FStructuredQuery write SetStructuredQuery;
+    // words to mark in every line, separated by ';' (each in its own colour of the theme)
+    property MarkText: string read FMarkText write SetMarkText;
     property CaseSensitive: Boolean read FCaseSensitive write SetCaseSensitive default False;
     property UseRegex: Boolean read FRegex write SetUseRegex default False;
     property FilterMatches: Boolean read FOnlyMatches write SetFilterMatches default False;
@@ -244,6 +250,7 @@ type
     property ShowLineNumbers;
     property SearchText;
     property StructuredQuery;
+    property MarkText;
     property CaseSensitive;
     property UseRegex;
     property FilterMatches;
@@ -444,6 +451,15 @@ begin
   FQueryBox.OnEnterPressed := QueryEnter;
   FQueryBox.Hint := 'Structured query, e.g. level>=warning AND TraceId="abc"';
   FQueryBox.ShowHint := True;
+
+  FMarkBox := TThemedTextBox.Create(Self);
+  FMarkBox.Parent := FToolBar;
+  FMarkBox.Width := ScaleValue(220);
+  FMarkBox.Text := FMarkText;
+  FMarkBox.PlaceholderText := 'Mark: word; word; ...';
+  FMarkBox.OnChange := MarkChanged;
+  FMarkBox.Hint := 'Marks several words at once, each in its own colour (separated by ;)';
+  FMarkBox.ShowHint := True;
 
   FDetailsPanel := TThemedPanel.Create(Self);
   FDetailsPanel.Parent := Self;
@@ -1087,6 +1103,24 @@ begin
   except
     on E: Exception do ReportError(E.Message);
   end;
+end;
+
+procedure TCustomThemedLogViewer.MarkChanged(Sender: TObject);
+begin
+  SetMarkText(FMarkBox.Text);
+end;
+
+procedure TCustomThemedLogViewer.SetMarkText(const AValue: string);
+var Parts: TArray<string>; Terms: TArray<string>; S: string;
+begin
+  FMarkText := AValue;
+  if (FMarkBox <> nil) and (FMarkBox.Text <> AValue) then FMarkBox.Text := AValue;
+  Terms := nil;
+  Parts := AValue.Split([';']);
+  for S in Parts do
+    if Trim(S) <> '' then Terms := Terms + [Trim(S)];
+  FHighlights.MarkTerms := Terms;
+  if FView <> nil then FView.Invalidate;
 end;
 
 procedure TCustomThemedLogViewer.SearchEnter(Sender: TObject);
