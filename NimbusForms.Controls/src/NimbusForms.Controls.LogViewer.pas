@@ -168,6 +168,8 @@ type
     function FindNext(const AForward: Boolean = True): Boolean;
     procedure CopySelection;
     procedure SelectAll;
+    // the text of the selected line ('' when no line is selected), for context menus of the program
+    function SelectedLineText: string;
     procedure RefreshView;
     function VisibleLineCount: Integer;
     function VisibleLineCount64: Int64;
@@ -981,6 +983,15 @@ end;
 procedure TCustomThemedLogViewer.SelectAll;
 begin
   if FView <> nil then FView.SelectAll;
+end;
+
+function TCustomThemedLogViewer.SelectedLineText: string;
+var Line: TNimbusLogLine;
+begin
+  Result := '';
+  if FView = nil then Exit;
+  Line := FView.SelectedLine;
+  if Line <> nil then Result := Line.Text;
 end;
 
 procedure TCustomThemedLogViewer.RefreshView;

@@ -856,9 +856,18 @@ begin
 end;
 
 procedure TCustomNimbusLogView.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
-var Line: TNimbusLogLine; Run: TNimbusLogInteractiveRun; SourceIndex, VisibleIndex: Int64;
+var Line: TNimbusLogLine; Run: TNimbusLogInteractiveRun; SourceIndex, VisibleIndex, Row, First, Last: Int64;
 begin
   inherited;
+  // a right click selects the row under the mouse (unless it is in the selection), so that the context menu acts on it
+  if (Button = mbRight) and Enabled then
+  begin
+    if CanFocus then SetFocus;
+    Row := TThemedVirtualLogViewerRenderer.RowAt64(Point(X, Y), FMetrics, FTopRow, FVisibleCount);
+    if (Row >= 0) and not (SelectionRange(First, Last) and (Row >= First) and (Row <= Last)) then
+      SelectRow(Row, False);
+    Exit;
+  end;
   if (Button <> mbLeft) or not Enabled then Exit;
   if CanFocus then SetFocus;
   if InteractiveAt(X, Y, Line, Run, SourceIndex, VisibleIndex) then
