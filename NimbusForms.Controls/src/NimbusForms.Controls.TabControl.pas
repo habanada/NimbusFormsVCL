@@ -966,7 +966,12 @@ end;
 procedure TCustomThemedTabControl.UpdateHeaderInputBounds;
 begin
   if FHeaderInput = nil then Exit;
-  FHeaderInput.SetBounds(0, 0, ClientWidth, GetEffectiveHeaderHeight);
+  // ClientWidth needs the window handle: without one (a control made in code gets its theme, and so a font change, before its parent is set)
+  // the width is used; Resize sets the bounds again when the handle exists
+  if HandleAllocated then
+    FHeaderInput.SetBounds(0, 0, ClientWidth, GetEffectiveHeaderHeight)
+  else
+    FHeaderInput.SetBounds(0, 0, Width, GetEffectiveHeaderHeight);
   FHeaderInput.BringToFront;
 end;
 
