@@ -384,6 +384,9 @@ type
     procedure RefreshLayout;
     // The width that a row needs (offsets, bytes, text column): a host can give the control at least this width
     property ContentWidth: Integer read AcquireContentWidth;
+    // the rows that fit into the view, and the pixels that it is scrolled to the side
+    property VisibleRowCount: Integer read VisibleRows;
+    property HorizontalScroll: Integer read FHScroll;
     function ExportSelectionAsCSharpArray: string;
     function ExportRangeAsCSharpArray(const AOffset: Int64; const ALength: Integer): string;
     procedure CopySelectionAsCSharpArray;
@@ -1886,18 +1889,29 @@ var
   LOffset: Int64;
   LByte: Byte;
   LNew: TBytes;
+  LGrouped: Boolean;
 begin
   if not CanEdit then
     Exit;
   LOffset := FCursorOffset;
   if LOffset < 0 then
     LOffset := 0;
+  LGrouped := False;
 
-  if FInsertMode and FIsHighNibble then
+  // behind the last byte (also in an empty file) a typed byte is put in, never written over a byte that is not there: Undo then takes it out again
+  if (FInsertMode or (LOffset >= GetDataLength)) and FIsHighNibble then
   begin
     SetLength(LNew, 1);
     LNew[0] := 0;
-    ApplyInsert(LOffset, LNew, True);
+    // the byte that is put in and its first digit are one step for Undo
+    FUndoManager.BeginGroup;
+    LGrouped := True;
+    try
+      ApplyInsert(LOffset, LNew, True);
+    except
+      FUndoManager.EndGroup;
+      raise;
+    end;
   end;
 
   if not ReadByteAt(LOffset, LByte) then
@@ -1909,7 +1923,12 @@ begin
 
   SetLength(LNew, 1);
   LNew[0] := LByte;
-  ApplyOverwrite(LOffset, LNew, True);
+  try
+    ApplyOverwrite(LOffset, LNew, True);
+  finally
+    if LGrouped then
+      FUndoManager.EndGroup;
+  end;
 
   if FIsHighNibble then
   begin
@@ -1927,16 +1946,18 @@ end;
 procedure TCustomThemedHexEditor.InputAsciiByte(const AValue: Byte);
 var
   LNew: TBytes;
+  LOffset: Int64;
 begin
   if not CanEdit then
     Exit;
+  LOffset := Max(FCursorOffset, Int64(0));
   SetLength(LNew, 1);
   LNew[0] := AValue;
-  if FInsertMode then
-    ApplyInsert(FCursorOffset, LNew, True)
+  if FInsertMode or (LOffset >= GetDataLength) then
+    ApplyInsert(LOffset, LNew, True)
   else
-    ApplyOverwrite(FCursorOffset, LNew, True);
-  SetCursorOffset(FCursorOffset + 1);
+    ApplyOverwrite(LOffset, LNew, True);
+  SetCursorOffset(LOffset + 1);
   Invalidate;
 end;
 
@@ -2615,16 +2636,19 @@ end;
 
 procedure TCustomThemedHexEditor.CopyRawSelection;
 begin
+  THexClipboard.CheckSize(FSelection.Length);
   if not FSelection.IsEmpty then THexClipboard.WriteBytes(SelectedBytes);
 end;
 
 procedure TCustomThemedHexEditor.CopyHexSelection;
 begin
+  THexClipboard.CheckSize(FSelection.Length);
   if not FSelection.IsEmpty then Clipboard.AsText := THexExporter.ToPlainHex(SelectedBytes);
 end;
 
 procedure TCustomThemedHexEditor.CopyAsciiSelection;
 begin
+  THexClipboard.CheckSize(FSelection.Length);
   if not FSelection.IsEmpty then
     if FTextColumn.Mode = tcmCustom then Clipboard.AsText := HexTableDecode(FTextColumn, SelectedBytes)
     else Clipboard.AsText := FTextEncoding.GetString(SelectedBytes);
@@ -2677,7 +2701,7 @@ end;
 
 function TCustomThemedHexEditor.ExportSelection(const AFormat: string): string;
 begin
-  if FSelection.Length > MaxInt then raise ERangeError.Create('Selection is too large');
+  THexClipboard.CheckSize(FSelection.Length);
   Result := ExportRange(FSelection.Start, Integer(FSelection.Length), AFormat);
 end;
 

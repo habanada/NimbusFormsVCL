@@ -222,6 +222,7 @@ type
     procedure WMKeyDown(var Message: TWMKeyDown); message WM_KEYDOWN;
     procedure TCMSetItemSize(var Message: TMessage); message TCM_SETITEMSIZE;
     procedure TCMSetImageList(var Message: TMessage); message TCM_SETIMAGELIST;
+    procedure TCMSetCurSel(var Message: TMessage); message TCM_SETCURSEL;
   protected
     procedure Loaded; override;
     procedure Change; override;
@@ -965,7 +966,12 @@ end;
 procedure TCustomThemedTabControl.UpdateHeaderInputBounds;
 begin
   if FHeaderInput = nil then Exit;
-  FHeaderInput.SetBounds(0, 0, ClientWidth, GetEffectiveHeaderHeight);
+  // ClientWidth needs the window handle: without one (a control made in code gets its theme, and so a font change, before its parent is set)
+  // the width is used; Resize sets the bounds again when the handle exists
+  if HandleAllocated then
+    FHeaderInput.SetBounds(0, 0, ClientWidth, GetEffectiveHeaderHeight)
+  else
+    FHeaderInput.SetBounds(0, 0, Width, GetEffectiveHeaderHeight);
   FHeaderInput.BringToFront;
 end;
 
@@ -1340,6 +1346,9 @@ begin
     begin
       if FHeaderInput <> nil then FHeaderInput.BringToFront;
       InvalidateHeader;
+      // setting ActivePage does not raise OnChange in the VCL; a page the user picked (mouse, keyboard, tab list) must
+      // raise it like the native tab control does, or OnChange handlers never run for user selections
+      Change;
     end;
   finally
     FPendingSelectionIndex := -1;
@@ -2306,6 +2315,14 @@ begin
   SyncImageList;
   if HandleAllocated and not FApplyingNativeMetrics then ApplyNativeTabMetrics;
   InvalidateTabLayout;
+end;
+
+procedure TCustomThemedTabControl.TCMSetCurSel(var Message: TMessage);
+begin
+  inherited;
+  // ActivePage set by the program (not by a click) ends here: the header is drawn by us, so it must be drawn again,
+  // or the old tab stays marked over the new page
+  InvalidateHeader;
 end;
 
 end.

@@ -5,9 +5,17 @@ interface
 uses
   System.SysUtils;
 
+const
+  // The most bytes that are put on the clipboard in one go (as raw bytes, hex text or any other text): the text is several times larger than the bytes and is made in memory
+  MaxClipboardBytes = 16 * 1024 * 1024;
+
 type
+  EHexClipboardTooLarge = class(Exception);
+
   THexClipboard = class
   public
+    // Raises EHexClipboardTooLarge (with a message that says what to do) when ALength is more than MaxClipboardBytes; call it BEFORE reading the bytes
+    class procedure CheckSize(const ALength: Int64); static;
     class procedure WriteBytes(const ABytes: TBytes); static;
     class function TryReadBytes(out ABytes: TBytes): Boolean; static;
   end;
@@ -44,11 +52,19 @@ begin
   end;
 end;
 
+class procedure THexClipboard.CheckSize(const ALength: Int64);
+begin
+  if ALength > MaxClipboardBytes then
+    raise EHexClipboardTooLarge.CreateFmt('The selection has %d bytes; at most %d MB can be copied to the clipboard. Select less, or write the selection to a file.',
+      [ALength, MaxClipboardBytes div (1024 * 1024)]);
+end;
+
 class procedure THexClipboard.WriteBytes(const ABytes: TBytes);
 var
   LRaw, LText: TBytes;
   LLength: UInt64;
 begin
+  CheckSize(Length(ABytes));
   if Length(ABytes) > MaxInt - SizeOf(UInt64) then raise ERangeError.Create('Clipboard data is too large');
   LLength := Length(ABytes);
   SetLength(LRaw, Length(ABytes) + SizeOf(UInt64));

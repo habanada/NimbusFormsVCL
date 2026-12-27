@@ -36,7 +36,7 @@ implementation
 
 uses
   Winapi.Windows, System.UITypes, Vcl.Graphics, Vcl.StdCtrls, NimbusForms.Theming.Types, NimbusForms.Theming.Manager,
-  NimbusForms.Controls.Panel, NimbusForms.HexEditor.SearchService, NimbusForms.HexEditor.Export;
+  NimbusForms.Controls.Panel, NimbusForms.Controls.Types, NimbusForms.HexEditor.SearchService, NimbusForms.HexEditor.Export;
 
 constructor TThemedHexFindReplaceForm.CreateForEditor(const AEditor: TCustomThemedHexEditor);
 var
@@ -47,7 +47,8 @@ var
   begin
     AButton := TThemedButton.Create(Self);
     AButton.Parent := LPanel;
-    AButton.SetBounds(AX, 172, 120, 30);
+    AButton.StyleMode := stCompact;
+    AButton.SetBounds(AX, 128, 98, 24);
     AButton.Caption := ACaption;
     AButton.Tag := ATag;
     AButton.OnClick := CommandClick;
@@ -57,8 +58,11 @@ begin
   FEditor := AEditor;
   BorderStyle := bsDialog;
   Position := poScreenCenter;
-  ClientWidth := 550;
-  ClientHeight := 258;
+  // dense like the dialogs of Visual Studio: small boxes, little space
+  Font.Name := 'Segoe UI';
+  Font.Height := -12;
+  ClientWidth := 424;
+  ClientHeight := 188;
   OnClose := CloseForm;
   KeyPreview := True;
   OnKeyDown := DialogKeyDown;
@@ -67,37 +71,40 @@ begin
   LPanel.Align := alClient;
   LLabel := TThemedLabel.Create(Self);
   LLabel.Parent := LPanel;
-  LLabel.SetBounds(16, 14, 100, 20);
+  LLabel.SetBounds(12, 8, 100, 16);
   LLabel.Caption := 'Find';
   FFind := TThemedTextBox.Create(Self);
   FFind.Parent := LPanel;
-  FFind.SetBounds(16, 36, 516, 30);
+  FFind.StyleMode := stCompact;
+  FFind.SetBounds(12, 26, 400, 24);
   FFind.Text := '';
   FFind.OnEnterPressed := FindEnter;
   LLabel := TThemedLabel.Create(Self);
   LLabel.Parent := LPanel;
-  LLabel.SetBounds(16, 76, 130, 20);
+  LLabel.SetBounds(12, 56, 130, 16);
   LLabel.Caption := 'Replace with';
   FReplacement := TThemedTextBox.Create(Self);
   FReplacement.Parent := LPanel;
-  FReplacement.SetBounds(16, 98, 516, 30);
+  FReplacement.StyleMode := stCompact;
+  FReplacement.SetBounds(12, 74, 400, 24);
   FReplacement.OnEnterPressed := ReplaceEnter;
   FMode := TThemedComboBox.Create(Self);
   FMode.Parent := LPanel;
-  FMode.SetBounds(16, 136, 235, 28);
+  FMode.StyleMode := stCompact;
+  FMode.SetBounds(12, 102, 400, 22);
   FMode.Style := csDropDownList;
   FMode.Items.Add('Hex bytes');
   FMode.Items.Add('Text (editor encoding)');
   FMode.Items.Add('Pattern / signature');
   FMode.ItemIndex := 0;
-  AddButton('Previous', 1, 16, LButton);
-  AddButton('Find next', 2, 146, FNextButton);
-  AddButton('Replace', 3, 276, FReplaceButton);
-  AddButton('Replace all', 4, 406, FReplaceAllButton);
+  AddButton('Previous', 1, 12, LButton);
+  AddButton('Find next', 2, 114, FNextButton);
+  AddButton('Replace', 3, 216, FReplaceButton);
+  AddButton('Replace all', 4, 318, FReplaceAllButton);
   FStatus := TThemedLabel.Create(Self);
   FStatus.Parent := LPanel;
   FStatus.AutoSize := False;
-  FStatus.SetBounds(16, 216, 516, 28);
+  FStatus.SetBounds(12, 160, 400, 20);
   ThemeManager.RegisterAware(Self);
 end;
 

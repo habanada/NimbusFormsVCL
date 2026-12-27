@@ -47,7 +47,9 @@ type
     FColorizeMessageText: Boolean;
     FColors: array[TNimbusLogTokenKind] of TThemeColor;
     FLevelColors: array[TNimbusLogLevel] of TThemeColor;
+    FMarkTerms: TArray<string>;
     FOnChange: TNotifyEvent;
+    procedure SetMarkTerms(const AValue: TArray<string>);
     procedure SetKinds(const AValue: TNimbusLogHighlightKinds);
     procedure SetColorizeMessageText(const AValue: Boolean);
     function GetColor(const AIndex: Integer): TThemeColor;
@@ -58,6 +60,10 @@ type
     function LevelColor(const ALevel: TNimbusLogLevel; const APalette: TThemePalette): TThemeColor;
     function TokenColor(const AKind: TNimbusLogTokenKind; const ALevel: TNimbusLogLevel;
       const APalette: TThemePalette; const ABaseColor: TThemeColor): TThemeColor;
+    // the colour of the n-th mark term (the colours of the theme in turn: accent, success, warning, danger, debug)
+    function MarkColor(const AIndex: Integer; const APalette: TThemePalette): TThemeColor;
+    // words that are marked in every line, each in its own colour, case-insensitive (the search stays as it is)
+    property MarkTerms: TArray<string> read FMarkTerms write SetMarkTerms;
   published
     property Kinds: TNimbusLogHighlightKinds read FKinds write SetKinds default [nltkDateTime, nltkLevel, nltkNumber, nltkString, nltkParenthesis, nltkBracket, nltkBrace];
     property ColorizeMessageText: Boolean read FColorizeMessageText write SetColorizeMessageText default False;
@@ -216,7 +222,31 @@ begin
   O := TNimbusLogHighlightOptions(Source);
   FKinds := O.FKinds; FColors := O.FColors; FLevelColors := O.FLevelColors;
   FColorizeMessageText := O.FColorizeMessageText;
+  FMarkTerms := Copy(O.FMarkTerms);
   if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+procedure TNimbusLogHighlightOptions.SetMarkTerms(const AValue: TArray<string>);
+var I: Integer; Same: Boolean;
+begin
+  Same := Length(AValue) = Length(FMarkTerms);
+  if Same then
+    for I := 0 to High(AValue) do
+      if AValue[I] <> FMarkTerms[I] then begin Same := False; Break; end;
+  if Same then Exit;
+  FMarkTerms := Copy(AValue);
+  if Assigned(FOnChange) then FOnChange(Self);
+end;
+
+function TNimbusLogHighlightOptions.MarkColor(const AIndex: Integer; const APalette: TThemePalette): TThemeColor;
+begin
+  case AIndex mod 5 of
+    0: Result := NimbusAccentColor(APalette);
+    1: Result := NimbusSuccessColor;
+    2: Result := NimbusWarningColor;
+    3: Result := NimbusDangerColor;
+  else Result := LevelColor(nllDebug, APalette);
+  end;
 end;
 
 procedure TNimbusLogHighlightOptions.SetKinds(const AValue: TNimbusLogHighlightKinds);

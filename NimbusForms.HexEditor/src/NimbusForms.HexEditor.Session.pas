@@ -14,9 +14,14 @@ type
     HasColor: Boolean;
   end;
 
+  TSessionFileState = (sfMatches, sfChanged, sfUnknown);
+
   THexSessionData = class
   public
     OriginalFilePath: string;
+    // What the file was like when the session was written (size and SHA-256 of its bytes): the pieces of the session point into this file, so on other bytes they would give a mixture
+    OriginalFileSize: Int64;
+    OriginalFileHash: string;
     CreateBackup: Boolean;
     OriginalData: TBytes;
     MemoryBuffer: TBytes;
@@ -41,6 +46,8 @@ type
     class function Capture(const ASource: IHexDataSource): THexSessionData; static;
     function RestoreSource: IHexDataSource;
     procedure Validate;
+    // Compares the file on disk with the fingerprint of the session: sfMatches, sfChanged (the reason in AReason) or sfUnknown (a session without a fingerprint, or a session of bytes without a file)
+    function CheckOriginalFile(out AReason: string): TSessionFileState;
   end;
 
   THexProjectData = class
@@ -70,7 +77,7 @@ type
 implementation
 
 uses
-  System.Classes, System.JSON, System.IOUtils, System.NetEncoding,
+  System.Classes, System.JSON, System.IOUtils, System.NetEncoding, System.Hash,
   NimbusForms.HexEditor.Document, NimbusForms.HexEditor.SearchService, NimbusForms.HexEditor.Encoding;
 
 constructor THexSessionData.Create;
@@ -94,6 +101,29 @@ begin
   inherited Destroy;
 end;
 
+// SHA-256 of a file, read piece by piece (other programs may keep it open for reading)
+function HashOfFile(const APath: string): string;
+var
+  LStream: TFileStream;
+  LHash: THashSHA2;
+  LBuffer: TBytes;
+  LRead: Integer;
+begin
+  LHash := THashSHA2.Create(SHA256);
+  SetLength(LBuffer, 1024 * 1024);
+  LStream := TFileStream.Create(APath, fmOpenRead or fmShareDenyNone);
+  try
+    repeat
+      LRead := LStream.Read(LBuffer[0], Length(LBuffer));
+      if LRead > 0 then
+        LHash.Update(LBuffer, LRead);
+    until LRead <= 0;
+  finally
+    LStream.Free;
+  end;
+  Result := LHash.HashAsString;
+end;
+
 class function THexSessionData.Capture(const ASource: IHexDataSource): THexSessionData;
 var
   LDocument: IHexDocumentAccess;
@@ -109,6 +139,11 @@ begin
     begin
       Result.OriginalFilePath := LDocument.GetFilePath;
       Result.CreateBackup := LDocument.GetBackup;
+      if (Result.OriginalFilePath <> '') and FileExists(Result.OriginalFilePath) then
+      begin
+        Result.OriginalFileSize := TFile.GetSize(Result.OriginalFilePath);
+        Result.OriginalFileHash := HashOfFile(Result.OriginalFilePath);
+      end;
       LOriginal := LDocument.GetOriginalSource;
       Result.MemoryBuffer := LDocument.ExportMemoryBuffer;
       LExport := LDocument.ExportPieces;
@@ -142,6 +177,24 @@ begin
   Result := LDocument;
   LDocument.CreateBackup := CreateBackup;
   LDocument.RestoreState(MemoryBuffer, Pieces);
+end;
+
+function THexSessionData.CheckOriginalFile(out AReason: string): TSessionFileState;
+begin
+  AReason := '';
+  if (OriginalFilePath = '') or (OriginalFileHash = '') or not FileExists(OriginalFilePath) then
+    Exit(sfUnknown);
+  if TFile.GetSize(OriginalFilePath) <> OriginalFileSize then
+  begin
+    AReason := Format('it had %d bytes when the session was written and has %d bytes now', [OriginalFileSize, TFile.GetSize(OriginalFilePath)]);
+    Exit(sfChanged);
+  end;
+  if not SameText(HashOfFile(OriginalFilePath), OriginalFileHash) then
+  begin
+    AReason := 'it has the same length, but other bytes than when the session was written';
+    Exit(sfChanged);
+  end;
+  Result := sfMatches;
 end;
 
 procedure THexSessionData.Validate;
@@ -282,6 +335,8 @@ begin
     LRoot.AddPair('Format', 'NimbusForms VCL Hex Session');
     LRoot.AddPair('Version', TJSONNumber.Create(1));
     LRoot.AddPair('OriginalFilePath', AData.OriginalFilePath);
+    LRoot.AddPair('OriginalFileSize', TJSONNumber.Create(AData.OriginalFileSize));
+    LRoot.AddPair('OriginalFileHash', AData.OriginalFileHash);
     LRoot.AddPair('CreateBackup', TJSONBool.Create(AData.CreateBackup));
     LRoot.AddPair('OriginalData', TNetEncoding.Base64.EncodeBytesToString(AData.OriginalData));
     LRoot.AddPair('MemoryBuffer', TNetEncoding.Base64.EncodeBytesToString(AData.MemoryBuffer));
@@ -348,6 +403,12 @@ begin
     try
       Result.OriginalFilePath := Required(LRoot, 'OriginalFilePath').Value;
       Result.CreateBackup := Required(LRoot, 'CreateBackup').Value = 'true';
+      // sessions of an older version have no fingerprint
+      if LRoot.GetValue('OriginalFileHash') <> nil then
+      begin
+        Result.OriginalFileHash := LRoot.GetValue('OriginalFileHash').Value;
+        Result.OriginalFileSize := Number(LRoot, 'OriginalFileSize');
+      end;
       Result.OriginalData := Bytes(LRoot, 'OriginalData');
       Result.MemoryBuffer := Bytes(LRoot, 'MemoryBuffer');
       Result.CursorOffset := Number(LRoot, 'CursorOffset');

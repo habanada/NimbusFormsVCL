@@ -47,7 +47,7 @@ var
   LHandle: THandle;
 begin
   inherited Create;
-  LHandle := CreateFile(PChar(AFilePath), GENERIC_READ, FILE_SHARE_READ or FILE_SHARE_DELETE,
+  LHandle := CreateFile(PChar(AFilePath), GENERIC_READ, FILE_SHARE_READ or FILE_SHARE_WRITE or FILE_SHARE_DELETE,
     nil, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
   if LHandle = INVALID_HANDLE_VALUE then RaiseLastOSError;
   try
