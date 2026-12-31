@@ -213,6 +213,8 @@ begin
     Canvas := TNimbusRenderCanvas.Create;
     Button := TThemedButton.Create(Host);
     Button.Parent := Host;
+    // AutoSize of a windowed control takes effect only with a window handle.
+    Button.HandleNeeded;
     Button.Font.Name := 'Segoe UI';
     Button.Caption := 'Financial overview';
     Button.AutoSize := True;

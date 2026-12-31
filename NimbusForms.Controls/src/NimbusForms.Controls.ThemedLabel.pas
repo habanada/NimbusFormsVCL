@@ -30,6 +30,8 @@ type
     FUseMutedForeColor: Boolean;
     FThemeRegistered: Boolean;
     procedure SetUseMutedForeColor(const AValue: Boolean);
+    function GetShowAccelChar: Boolean;
+    procedure SetShowAccelChar(const AValue: Boolean);
   protected
     procedure Loaded; override;
     procedure SetParent(AParent: TWinControl); override;
@@ -37,6 +39,7 @@ type
     procedure Paint; override;
     procedure DoDrawText(var Rect: TRect; Flags: Longint); override;
     property UseMutedForeColor: Boolean read FUseMutedForeColor write SetUseMutedForeColor default False;
+    property ShowAccelChar: Boolean read GetShowAccelChar write SetShowAccelChar default True;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -145,6 +148,20 @@ begin
     Exit;
   FUseMutedForeColor := AValue;
   Invalidate;
+end;
+
+function TCustomThemedLabel.GetShowAccelChar: Boolean;
+begin
+  Result := inherited ShowAccelChar;
+end;
+
+// The VCL only repaints here, but the width depends on whether "&" is part of the text.
+procedure TCustomThemedLabel.SetShowAccelChar(const AValue: Boolean);
+begin
+  if ShowAccelChar = AValue then
+    Exit;
+  inherited ShowAccelChar := AValue;
+  AdjustBounds;
 end;
 
 procedure TCustomThemedLabel.DoDrawText(var Rect: TRect; Flags: Longint);
