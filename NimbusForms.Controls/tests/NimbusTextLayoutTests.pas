@@ -255,7 +255,7 @@ begin
       MenuBar.Font.Height := -MulDiv(16, PPI, 96);
       MenuBar.RealignItems;
       Size := TextSize(Item.Caption, MenuBar.Font);
-      AvailableWidth := Item.Bounds.Width - MulDiv(MenuBar.ItemPadding.Left, PPI, 96) - MulDiv(MenuBar.ItemPadding.Right, PPI, 96);
+      AvailableWidth := Item.Bounds.Width - MulDiv(MenuBar.ItemPadding.Left, MenuBar.CurrentPPI, 96) - MulDiv(MenuBar.ItemPadding.Right, MenuBar.CurrentPPI, 96);
       Check(AvailableWidth >= Size.cx, 'Help menu caption must fit at ' + IntToStr(PPI) + ' PPI');
     end;
   finally
