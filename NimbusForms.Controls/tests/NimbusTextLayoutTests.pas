@@ -2,7 +2,7 @@ program NimbusTextLayoutTests;
 
 {$APPTYPE CONSOLE}
 
-uses Winapi.Windows, System.SysUtils, System.Types, System.Math, System.UITypes,
+uses Winapi.Windows, System.SysUtils, System.Classes, System.Types, System.Math, System.UITypes,
   Vcl.Forms, Vcl.Controls, Vcl.Graphics, Vcl.Menus, Vcl.ComCtrls,
   NimbusForms.Rendering.Canvas, NimbusForms.Rendering.Types,
   NimbusForms.Rendering.PopupMenu, NimbusForms.Controls.ThemedLabel,
